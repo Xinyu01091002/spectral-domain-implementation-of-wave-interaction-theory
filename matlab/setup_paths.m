@@ -6,6 +6,7 @@ function setup_paths()
 
 rootDir = fileparts(mfilename('fullpath'));
 addpath(fullfile(rootDir, 'irregularWavesMF12', 'Source'));
+addpath(fullfile(rootDir, 'regular_coordinates'));
 rehash toolboxcache;
 
 fprintf('MF12 source path added from: %s\n', fullfile(rootDir, 'irregularWavesMF12', 'Source'));

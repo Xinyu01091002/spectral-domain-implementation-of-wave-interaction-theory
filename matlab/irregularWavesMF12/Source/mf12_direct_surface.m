@@ -13,11 +13,27 @@ function [eta,phiS,Mx,My] = mf12_direct_surface(order,coeffs,x,y,t)
 % multi-directional irregular waves. J. Fluid Mech. 698, 304-334.
 %
 % Programmed by David R. Fuhrman, November 17-23, 2022
+%
+% Optional third-order signed-branch policy:
+%   coeffs.third_order_subharmonic_mode = 'include'
+% reconstructs every +/- branch in MF12 Eq. (3.28).  The default, 'auto',
+% and 'skip' retain the historical direct behavior (superharmonics only).
 
 % Initialize
 eta = 0.*t;
 phiS = 0*t + coeffs.Ux*x + coeffs.Uy*y; % First part of Eq. 3.76
 Mx = coeffs.h*coeffs.Ux; My = coeffs.h*coeffs.Uy; % First part of Eq. 3.70
+
+includeThirdOrderSigned = false;
+if isfield(coeffs, 'third_order_subharmonic_mode')
+    branchMode = lower(string(coeffs.third_order_subharmonic_mode));
+    includeThirdOrderSigned = branchMode == "include";
+end
+if includeThirdOrderSigned && isfield(coeffs, 'superharmonic_only') && coeffs.superharmonic_only
+    error('mf12_direct_surface:missingSignedCoefficients', ...
+        ['third_order_subharmonic_mode=''include'' requires the full direct ', ...
+         'coefficient arrays, not a compact superharmonic-only structure.']);
+end
 
 % First order
 for n = 1:coeffs.N
@@ -82,19 +98,19 @@ if order == 3
                 theta_n = coeffs.omega(n).*t - coeffs.kx(n)*x - coeffs.ky(n)*y; % Eq. 3.1
                 theta_m = coeffs.omega(m).*t - coeffs.kx(m)*x - coeffs.ky(m)*y;
                 theta_np2m = theta_n + pm*2*theta_m; % Eq. 3.30a
-                if pm==1
-                eta = eta + coeffs.G_np2m(cnm)*(coeffs.A_np2m(cnm)*cos(theta_np2m) ...
-                                              + coeffs.B_np2m(cnm)*sin(theta_np2m)); % Eq. 3.28 (third line)
-                
-                phiS = phiS + coeffs.mu_np2m(cnm)*(coeffs.A_np2m(cnm)*sin(theta_np2m) ...
-                                                 - coeffs.B_np2m(cnm)*cos(theta_np2m)); % Eq. 3.76 (fifth line)
                 theta_2npm = 2*theta_n + pm*theta_m; % Eq. 3.30b
-                eta = eta + coeffs.G_2npm(cnm)*(coeffs.A_2npm(cnm)*cos(theta_2npm) ...
-                                              + coeffs.B_2npm(cnm)*sin(theta_2npm)); % Eq. 3.28 (fourth line)
-                
-                phiS = phiS + coeffs.mu_2npm(cnm)*(coeffs.A_2npm(cnm)*sin(theta_2npm) ...
-                                                 - coeffs.B_2npm(cnm)*cos(theta_2npm)); % Eq. 3.76 (sixth line)
-                end 
+                if includeThirdOrderSigned || pm==1
+                    eta = eta + coeffs.G_np2m(cnm)*(coeffs.A_np2m(cnm)*cos(theta_np2m) ...
+                                                  + coeffs.B_np2m(cnm)*sin(theta_np2m)); % Eq. 3.28 (third line)
+
+                    phiS = phiS + coeffs.mu_np2m(cnm)*(coeffs.A_np2m(cnm)*sin(theta_np2m) ...
+                                                     - coeffs.B_np2m(cnm)*cos(theta_np2m)); % Eq. 3.76 (fifth line)
+                    eta = eta + coeffs.G_2npm(cnm)*(coeffs.A_2npm(cnm)*cos(theta_2npm) ...
+                                                  + coeffs.B_2npm(cnm)*sin(theta_2npm)); % Eq. 3.28 (fourth line)
+
+                    phiS = phiS + coeffs.mu_2npm(cnm)*(coeffs.A_2npm(cnm)*sin(theta_2npm) ...
+                                                     - coeffs.B_2npm(cnm)*cos(theta_2npm)); % Eq. 3.76 (sixth line)
+                end
             end
         end
     end % End of double summation
@@ -113,13 +129,13 @@ if order == 3
                         theta_m = coeffs.omega(m).*t - coeffs.kx(m)*x - coeffs.ky(m)*y;
                         theta_p = coeffs.omega(p).*t - coeffs.kx(p)*x - coeffs.ky(p)*y;
                         theta_npmpp = theta_n + pmm*theta_m + pmp*theta_p; % Eq. 3.31
-                        if pmm==1 && pmp==1
-                        eta = eta + 2*coeffs.G_npmpp(c3)*(coeffs.A_npmpp(c3)*cos(theta_npmpp) ...
-                                                      + coeffs.B_npmpp(c3)*sin(theta_npmpp)); % Eq. 3.28 (last line)
-                        
-                        phiS = phiS + 2*coeffs.mu_npmpp(c3)*(coeffs.A_npmpp(c3)*sin(theta_npmpp) ...
-                                                         - coeffs.B_npmpp(c3)*cos(theta_npmpp)); % Eq. 3.76 (last line)
-                        end     
+                        if includeThirdOrderSigned || (pmm==1 && pmp==1)
+                            eta = eta + 2*coeffs.G_npmpp(c3)*(coeffs.A_npmpp(c3)*cos(theta_npmpp) ...
+                                                          + coeffs.B_npmpp(c3)*sin(theta_npmpp)); % Eq. 3.28 (last line)
+
+                            phiS = phiS + 2*coeffs.mu_npmpp(c3)*(coeffs.A_npmpp(c3)*sin(theta_npmpp) ...
+                                                             - coeffs.B_npmpp(c3)*cos(theta_npmpp)); % Eq. 3.76 (last line)
+                        end
                     end % End of pmp loop
                 end % End of p loop
             end % End of pmm loop

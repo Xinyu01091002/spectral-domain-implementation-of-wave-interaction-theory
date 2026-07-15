@@ -197,6 +197,68 @@ function [eta, phiS, X, Y] = mf12_spectral_surface(coeffs, Lx, Ly, Nx, Ny, t)
     mu_total = coeffs.mu(:) + coeffs.muStar(:);
     accumulate_spectrum(kx, ky, Z_lin .* mu_total * (1i), 'phi');
 
+    % --- Optional retained third-order target free waves ---
+    % target_free is intentionally separate from the primary arrays.  Its
+    % modes are O(epsilon^3) instantaneous data and must not re-enter the
+    % lower-order MF12 interaction loops.  Required fields are kx, ky, hC,
+    % and hS.  omega is optional; when absent, the linear current-shifted
+    % dispersion relation is used.  Optional pC/pS prescribe an independent
+    % surface-potential pair pC*sin(theta)-pS*cos(theta); otherwise the
+    % repository linear multiplier mu = -omega1*coth(h*kappa)/kappa is used.
+    if isfield(coeffs, 'target_free') && ~isempty(coeffs.target_free)
+        tf = coeffs.target_free;
+        requiredTf = {'kx', 'ky', 'hC', 'hS'};
+        for qtf = 1:numel(requiredTf)
+            assert(isfield(tf, requiredTf{qtf}), ...
+                'mf12_spectral_surface:targetFreeMissingField', ...
+                'target_free is missing field %s.', requiredTf{qtf});
+        end
+
+        tfKx = tf.kx(:);
+        tfKy = tf.ky(:);
+        tfHC = tf.hC(:);
+        tfHS = tf.hS(:);
+        nTf = numel(tfKx);
+        assert(numel(tfKy) == nTf && numel(tfHC) == nTf && numel(tfHS) == nTf, ...
+            'mf12_spectral_surface:targetFreeSizeMismatch', ...
+            'target_free kx, ky, hC, and hS must have the same length.');
+
+        tfKappa = hypot(tfKx, tfKy);
+        assert(all(isfinite(tfKappa) & tfKappa > 0), ...
+            'mf12_spectral_surface:targetFreeInvalidWavenumber', ...
+            'target_free modes must have finite nonzero wavenumber.');
+        tfOmega1 = sqrt(coeffs.g * tfKappa .* tanh(coeffs.h * tfKappa));
+        if isfield(tf, 'omega') && ~isempty(tf.omega)
+            tfOmega = tf.omega(:);
+            assert(numel(tfOmega) == nTf && all(isfinite(tfOmega)), ...
+                'mf12_spectral_surface:targetFreeInvalidOmega', ...
+                'target_free omega must be finite and have the same length as kx.');
+        else
+            tfOmega = tfKx * coeffs.Ux + tfKy * coeffs.Uy + tfOmega1;
+        end
+
+        Z_tf = (tfHC + 1i * tfHS) .* exp(-1i * tfOmega * t);
+        mu_tf = -tfOmega1 ./ tfKappa .* coth(coeffs.h * tfKappa);
+        accumulate_spectrum(tfKx, tfKy, Z_tf, 'eta');
+        hasTfPC = isfield(tf, 'pC') && ~isempty(tf.pC);
+        hasTfPS = isfield(tf, 'pS') && ~isempty(tf.pS);
+        assert(hasTfPC == hasTfPS, ...
+            'mf12_spectral_surface:targetFreePotentialPairMismatch', ...
+            'target_free pC and pS must be supplied together or both omitted.');
+        if hasTfPC
+            tfPC = tf.pC(:);
+            tfPS = tf.pS(:);
+            assert(numel(tfPC) == nTf && numel(tfPS) == nTf && ...
+                all(isfinite(tfPC)) && all(isfinite(tfPS)), ...
+                'mf12_spectral_surface:targetFreePotentialSizeMismatch', ...
+                'target_free pC/pS must be finite and have the same length as kx.');
+            Z_tf_phi = (tfPC + 1i * tfPS) .* exp(-1i * tfOmega * t);
+            accumulate_spectrum(tfKx, tfKy, Z_tf_phi * (1i), 'phi');
+        else
+            accumulate_spectrum(tfKx, tfKy, Z_tf .* mu_tf * (1i), 'phi');
+        end
+    end
+
 
     % --- 2. Second Order ---
     if isfield(coeffs, 'G_2') % Self-Self

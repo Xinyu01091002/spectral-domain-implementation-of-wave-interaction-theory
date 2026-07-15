@@ -156,6 +156,17 @@ end % End, if order>=2
 
 % Third order
 if order == 3
+    % Keep the output structure well-defined when N<3 and the all-distinct
+    % triple loop below has no entries (notably for two-tone regressions).
+    omega_npmpp = zeros(1,0);
+    kx_npmpp = zeros(1,0); ky_npmpp = zeros(1,0);
+    kappa_npmpp = zeros(1,0);
+    alpha_npmpp = zeros(1,0); gamma_npmpp = zeros(1,0);
+    beta_npmpp = zeros(1,0);
+    A_npmpp = zeros(1,0); B_npmpp = zeros(1,0);
+    G_npmpp = zeros(1,0); F_npmpp = zeros(1,0);
+    mu_npmpp = zeros(1,0);
+
     % Single summations
     kappa_3 = 3*kappa; % Eq. 3.43
     gamma_2 = kappa_2.*sinh(h*kappa_2); % From Eq. 3.16    
@@ -227,11 +238,17 @@ if order == 3
         end
     end % End of double summation
     
-    % Build upper-triangular matrix of n+m indices (used in triple summation loop below)
-    M_nm = zeros(N); % Initialize
-    nm_indices = 1:N*(N-1)/2; % Vector of indices
-    M_nm(triu(ones(N),1)==1) = nm_indices; % Matrix of indices (needs to be moved up)
-    M_nm = 2*M_nm - 1; % Index for n+m (factor 2 is because a single vectors is used to store both n+m and n-m components)
+    % Build the n+m lookup in the same row-wise order used by the second-
+    % order storage loop above.  MATLAB logical assignment into triu(...) is
+    % column-major and gives the wrong pair for N>=4.
+    M_nm = zeros(N);
+    pair_index = 0;
+    for n = 1:N
+        for m = n+1:N
+            pair_index = pair_index + 1;
+            M_nm(n,m) = 2*pair_index - 1; % Odd entry is n+m; even is n-m.
+        end
+    end
     
     % Triple summations
     cnm = 0; c3 = 0; % Initialize counters
@@ -338,13 +355,15 @@ if order >= 3 % Third-order coefficients
     coeffs.F13 = F13;
     coeffs.A_np2m = A_np2m; coeffs.B_np2m = B_np2m; 
     coeffs.F_np2m = F_np2m; coeffs.G_np2m = G_np2m; coeffs.mu_np2m = mu_np2m;
-    coeffs.kappa_np2m = kappa_np2m; coeffs.kappa_2npm = kappa_2npm;
+    coeffs.kappa_np2m = kappa_np2m; coeffs.beta_np2m = beta_np2m;
+    coeffs.kappa_2npm = kappa_2npm; coeffs.beta_2npm = beta_2npm;
     coeffs.A_2npm = A_2npm; coeffs.B_2npm = B_2npm; 
     coeffs.F_2npm = F_2npm; coeffs.G_2npm = G_2npm; coeffs.mu_2npm = mu_2npm;
     coeffs.omega_np2m = omega_np2m; coeffs.omega_2npm = omega_2npm;
     coeffs.A_npmpp = A_npmpp; coeffs.B_npmpp = B_npmpp;
     coeffs.F_npmpp = F_npmpp; coeffs.G_npmpp = G_npmpp; coeffs.mu_npmpp = mu_npmpp;
-    coeffs.kappa_npmpp = kappa_npmpp; coeffs.omega_npmpp = omega_npmpp;
+    coeffs.kappa_npmpp = kappa_npmpp; coeffs.beta_npmpp = beta_npmpp;
+    coeffs.omega_npmpp = omega_npmpp;
     coeffs.kx_np2m = kx_np2m; coeffs.ky_np2m = ky_np2m;
     coeffs.kx_2npm = kx_2npm; coeffs.ky_2npm = ky_2npm;
     coeffs.kx_npmpp = kx_npmpp; coeffs.ky_npmpp = ky_npmpp;

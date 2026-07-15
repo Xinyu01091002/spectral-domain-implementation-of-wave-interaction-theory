@@ -159,8 +159,7 @@ if order == 3
         mu_3(n) = F_3(n)*cosh(h*kappa_3(n)) - g*h^2*kappa(n)^2/(4*omega1(n)) + 0.5*h*(F_2(n)*gamma_2(n) - omega1(n)*G_2(n)); % Eq. 3.80
     end
 
-    % Two pair-index maps are needed to mirror the retained direct-index layout:
-    % 1) Row-wise odd map: matches cnm index for pmm=+1 in triple loops.
+    % Row-wise odd map matching the second-order pair storage order.
     M_nm_row_odd = zeros(N);
     pairCount = 0;
     for n = 1:N
@@ -169,11 +168,6 @@ if order == 3
             M_nm_row_odd(n,m) = 2*pairCount - 1;
         end
     end
-    % 2) Column-major odd map: matches the historical M_nm construction.
-    M_nm_col_odd = zeros(N);
-    nm_indices = 1:(N*(N-1)/2);
-    M_nm_col_odd(triu(ones(N),1)==1) = nm_indices;
-    M_nm_col_odd = 2*M_nm_col_odd - 1;
 
     numPairs = N*(N-1)/2;
     omega_np2m = zeros(1,numPairs);
@@ -277,8 +271,8 @@ if order == 3
             idxSum_nm = M_nm_row_odd(n,m);
             for p = (m+1):N
                 c3 = c3 + 1;
-                idxSum_np = M_nm_col_odd(n,p);
-                idxSum_mp = M_nm_col_odd(m,p);
+                idxSum_np = M_nm_row_odd(n,p);
+                idxSum_mp = M_nm_row_odd(m,p);
 
                 omega_npmpp(c3) = omega1(n) + omega1(m) + omega1(p);            % Eq. 3.44a, +++
                 kx_npmpp(c3) = kx(n) + kx(m) + kx(p);
