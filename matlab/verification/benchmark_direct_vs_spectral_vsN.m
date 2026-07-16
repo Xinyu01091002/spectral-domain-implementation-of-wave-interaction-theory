@@ -25,10 +25,10 @@ cfg.t = 0.0;
 
 cfg.Lx = 3000;
 cfg.Ly = 3000;
-cfg.Nx = 64;
-cfg.Ny = 64;
+cfg.Nx = env_positive_integer('MF12_BENCH_NX', 64);
+cfg.Ny = env_positive_integer('MF12_BENCH_NY', cfg.Nx);
 
-cfg.N_list = [40 60 80];
+cfg.N_list = env_integer_list('MF12_BENCH_N_LIST', [40 60 80]);
 cfg.repeats =1;
 cfg.seed = 20260306;
 cfg.plot_style_name = 'mf12_benchmark_v1';
@@ -296,4 +296,24 @@ set(ax, ...
 grid(ax, 'on');
 ax.XMinorGrid = 'off';
 ax.YMinorGrid = 'on';
+end
+
+function value = env_positive_integer(name, default_value)
+raw = getenv(name);
+value = str2double(raw);
+if isempty(raw) || ~isfinite(value) || value < 1 || value ~= round(value)
+    value = default_value;
+end
+end
+
+function values = env_integer_list(name, default_values)
+raw = strtrim(getenv(name));
+if isempty(raw)
+    values = default_values;
+    return;
+end
+values = sscanf(strrep(raw, ',', ' '), '%d').';
+if isempty(values) || any(values < 1)
+    values = default_values;
+end
 end

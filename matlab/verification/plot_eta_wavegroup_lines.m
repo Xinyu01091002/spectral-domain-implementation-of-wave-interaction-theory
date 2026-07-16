@@ -6,16 +6,16 @@ run(fullfile(matlabDir, 'setup_paths.m'));
 outDir = fullfile(repoDir, 'outputs');
 if ~exist(outDir, 'dir'), mkdir(outDir); end
 
-% Crossing-sea wave-group case
+% Manuscript directional crossing-sea case.  This script is response evidence
+% for R3-C05 and intentionally mirrors plot_phi3_wavegroup_lines.m.
 g = 9.81;
-h = 100;
 Ux = 0;
 Uy = 0;
 Lx = 3000;
 Ly = 3000;
 Nx = 256;
 Ny = 256;
-t = 0.0;
+t = 24.0;
 
 rng(1234);
 dkx = 2*pi/Lx;
@@ -35,36 +35,40 @@ ky_all = ky_all(keep);
 kmag_all = kmag_all(keep);
 theta_all = theta_all(keep);
 
-Tp = 10;
-kp = (2*pi/Tp)^2 / g;
+kp = 0.0279;
+h = 1 / kp;
 lambda_p = 2*pi / kp;
+Akp = 0.35;
+kw_left = 0.004606;
+kw_right = kw_left;
+A_focus_total = Akp / kp;
+kw_vec = kw_right * ones(size(kmag_all));
+kw_vec(kmag_all <= kp) = kw_left;
+Sk = exp(-((kmag_all - kp).^2) ./ (2 * kw_vec.^2));
+D1 = gaussian_spreading(theta_all - deg2rad(45), 5);
+D2 = gaussian_spreading(theta_all - deg2rad(-45), 5);
+W = Sk .* (0.5 * D1 + 0.5 * D2);
 
-theta1 = deg2rad(25);
-theta2 = deg2rad(-35);
-sig_k = 0.10*kp;
-sig_t1 = deg2rad(8);
-sig_t2 = deg2rad(10);
-w1 = 0.55;
-w2 = 0.45;
-
-Sk = exp(-0.5*((kmag_all - kp)/sig_k).^2);
-St1 = exp(-0.5*(angle(exp(1i*(theta_all - theta1)))/sig_t1).^2);
-St2 = exp(-0.5*(angle(exp(1i*(theta_all - theta2)))/sig_t2).^2);
-W = Sk .* (w1*St1 + w2*St2);
-
-[~, idx_sort] = sort(W, 'descend');
-N = 30; % faster debug/validation setting
+[W_sorted, idx_sort] = sort(W, 'descend');
+cum_energy = cumsum(W_sorted);
+energy_keep_frac = 0.99;
+N_energy = find(cum_energy >= energy_keep_frac * cum_energy(end), 1, 'first');
+% Preview cap only: retain the same physical spectrum, grid, and evaluation
+% time as the manuscript case.  Raise this to 150 for the formal R3-C05
+% evidence run after visual approval of this figure design.
+max_components = 60;
+N = min(N_energy, max_components);
 idx = idx_sort(1:N);
 kx = kx_all(idx);
 ky = ky_all(idx);
 
 % Focused phase at domain center
-A0 = 0.02;
-amp = A0 * W(idx) / max(W(idx));
+amp = W(idx);
+amp = amp * (A_focus_total / max(sum(amp), eps));
 xf = Lx/2;
 yf = Ly/2;
 omega_lin = sqrt(g*hypot(kx,ky).*tanh(h*hypot(kx,ky)));
-phase = -(kx*xf + ky*yf) + omega_lin*t;
+phase = -(kx*xf + ky*yf);
 a = amp .* cos(phase);
 b = amp .* sin(phase);
 
@@ -111,16 +115,27 @@ diag_s = {
 
 labels = {'first harmonic', 'second superharmonic', 'second subharmonic', 'third superharmonic'};
 
-half_window_lambda = 4.0;
-xwin = [max(0, xf - half_window_lambda*lambda_p), min(Lx, xf + half_window_lambda*lambda_p)];
-s_focus = min(xf, yf);
-swin = [max(0, s_focus - half_window_lambda*lambda_p), min(Ldiag, s_focus + half_window_lambda*lambda_p)];
-xn = x / lambda_p;
-sn = s / lambda_p;
-xwin_n = xwin / lambda_p;
-swin_n = swin / lambda_p;
+% Display coordinates are centred on the envelope peak of the computed total
+% elevation, independently for the centreline and diagonal cuts.
+eta_total_center_d = center_d{1} + center_d{2} + center_d{3} + center_d{4};
+eta_total_center_s = center_s{1} + center_s{2} + center_s{3} + center_s{4};
+eta_total_diag_d = diag_d{1} + diag_d{2} + diag_d{3} + diag_d{4};
+eta_total_diag_s = diag_s{1} + diag_s{2} + diag_s{3} + diag_s{4};
+[~, ix_peak_d] = max(local_envelope(eta_total_center_d));
+[~, ix_peak_s] = max(local_envelope(eta_total_center_s));
+[~, is_peak_d] = max(local_envelope(eta_total_diag_d));
+[~, is_peak_s] = max(local_envelope(eta_total_diag_s));
+x_center_plot = 0.5 * (x(ix_peak_d) + x(ix_peak_s));
+s_center_plot = 0.5 * (s(is_peak_d) + s(is_peak_s));
+
+half_window_lambda = 3.5;
+xn = (x - x_center_plot) / lambda_p;
+sn = (s - s_center_plot) / lambda_p;
+xwin_n = [-half_window_lambda, half_window_lambda];
+swin_n = [-half_window_lambda, half_window_lambda];
 
 fprintf('Crossing-sea eta decomposed compare (Direct vs Spectral):\n');
+fprintf('  Preview uses %d retained components (99%% energy would select %d).\n', N, N_energy);
 for j = 1:4
     e_c = center_d{j} - center_s{j};
     e_d = diag_d{j} - diag_s{j};
@@ -166,7 +181,7 @@ for j = 1:4
         yl = ylim(ax); d = max(eps, yl(2)-yl(1)); ylim(ax, [yl(1)-0.08*d, yl(2)+0.12*d]);
     end
     set(ax, 'FontName', 'Times New Roman', 'FontSize', 9, 'LineWidth', 0.8, 'Box', 'on');
-    xlabel(ax, 'x/\lambda_p', 'FontName', 'Times New Roman', 'FontSize', 10);
+    xlabel(ax, '(x-x_{peak})/\lambda_p', 'FontName', 'Times New Roman', 'FontSize', 10);
 end
 
 for j = 1:4
@@ -184,10 +199,11 @@ for j = 1:4
         yl = ylim(ax); d = max(eps, yl(2)-yl(1)); ylim(ax, [yl(1)-0.08*d, yl(2)+0.12*d]);
     end
     set(ax, 'FontName', 'Times New Roman', 'FontSize', 9, 'LineWidth', 0.8, 'Box', 'on');
-    xlabel(ax, 'x/\lambda_p', 'FontName', 'Times New Roman', 'FontSize', 10);
+    xlabel(ax, '(s-s_{peak})/\lambda_p', 'FontName', 'Times New Roman', 'FontSize', 10);
 end
 
-out_cmp = fullfile(outDir, 'mf12_eta_wavegroup_lines_comparison_pub.png');
+out_cmp = fullfile(outDir, 'mf12_eta_wavegroup_lines_comparison_r3c05_preview_n60.png');
+hide_axes_toolbar(fig1);
 exportgraphics(fig1, out_cmp, 'Resolution', 600);
 fprintf('Saved: %s\n', out_cmp);
 
@@ -207,7 +223,7 @@ for j = 1:4
         ylabel(ax, 'Centerline error \Delta\eta (m)', 'FontName', 'Times New Roman', 'FontSize', 10);
     end
     set(ax, 'FontName', 'Times New Roman', 'FontSize', 9, 'LineWidth', 0.8, 'Box', 'on');
-    xlabel(ax, 'x/\lambda_p', 'FontName', 'Times New Roman', 'FontSize', 10);
+    xlabel(ax, '(x-x_{peak})/\lambda_p', 'FontName', 'Times New Roman', 'FontSize', 10);
     text(ax, 0.97, 0.90, sprintf('max=%.1e', max(abs(e))), 'Units', 'normalized', ...
         'HorizontalAlignment', 'right', 'FontName', 'Times New Roman', 'FontSize', 8, 'BackgroundColor', 'w');
 end
@@ -223,14 +239,56 @@ for j = 1:4
         ylabel(ax, 'Diagonal error \Delta\eta (m)', 'FontName', 'Times New Roman', 'FontSize', 10);
     end
     set(ax, 'FontName', 'Times New Roman', 'FontSize', 9, 'LineWidth', 0.8, 'Box', 'on');
-    xlabel(ax, 'x/\lambda_p', 'FontName', 'Times New Roman', 'FontSize', 10);
+    xlabel(ax, '(s-s_{peak})/\lambda_p', 'FontName', 'Times New Roman', 'FontSize', 10);
     text(ax, 0.97, 0.90, sprintf('max=%.1e', max(abs(e))), 'Units', 'normalized', ...
         'HorizontalAlignment', 'right', 'FontName', 'Times New Roman', 'FontSize', 8, 'BackgroundColor', 'w');
 end
 
-out_err = fullfile(outDir, 'mf12_eta_wavegroup_lines_error_pub.png');
+out_err = fullfile(outDir, 'mf12_eta_wavegroup_lines_error_r3c05_preview_n60.png');
+hide_axes_toolbar(fig2);
 exportgraphics(fig2, out_err, 'Resolution', 600);
 fprintf('Saved: %s\n', out_err);
+
+% -------- Figure 3: Response-only, globally normalised error maps --------
+% A global component scale avoids undefined pointwise relative errors where a
+% component crosses zero. The plotted quantity is log10(|direct-spectral| /
+% max_{x,y}|direct|) for each component.
+eta_d_fields = {eta1_d, eta2sup_d, eta2sub_d, eta3_d};
+eta_s_fields = {eta1_s, eta2sup_s, eta2sub_s, eta3_s};
+eta_total_d = eta1_d + eta2sup_d + eta2sub_d + eta3_d;
+[~, peak_idx] = max(abs(eta_total_d(:)));
+[peak_iy, peak_ix] = ind2sub(size(eta_total_d), peak_idx);
+x_map = (x - x(peak_ix)) / lambda_p;
+y_map = (y - y(peak_iy)) / lambda_p;
+rel_floor = 1e-16;
+rel_clim = [-16, -12];
+
+fig3 = figure('Color','w','Units','centimeters','Position',[2 2 24 6.4]);
+tl = tiledlayout(fig3, 1, 4, 'Padding', 'compact', 'TileSpacing', 'compact');
+colormap(fig3, parula(256));
+for j = 1:4
+    ax = nexttile(tl);
+    ref_scale = max(abs(eta_d_fields{j}(:)));
+    rel_err = abs(eta_d_fields{j} - eta_s_fields{j}) / max(ref_scale, realmin('double'));
+    imagesc(ax, x_map, y_map, log10(max(rel_err, rel_floor)));
+    axis(ax, 'image'); set(ax, 'YDir', 'normal'); clim(ax, rel_clim);
+    title(ax, labels{j}, 'FontName', 'Times New Roman', 'FontSize', 10, 'FontWeight', 'normal');
+    xlabel(ax, '(x-x_{peak})/\lambda_p', 'FontName', 'Times New Roman', 'FontSize', 9);
+    if j == 1
+        ylabel(ax, '(y-y_{peak})/\lambda_p', 'FontName', 'Times New Roman', 'FontSize', 9);
+    end
+    set(ax, 'FontName', 'Times New Roman', 'FontSize', 8, 'LineWidth', 0.8, 'Box', 'on');
+end
+cb = colorbar;
+cb.Layout.Tile = 'east';
+cb.Label.String = 'log_{10}(|\eta_{direct}-\eta_{spectral}| / max|\eta_{direct}|)';
+cb.Label.FontName = 'Times New Roman'; cb.Label.FontSize = 9;
+sgtitle(tl, 'Response-only surface-elevation error maps (60-component preview)', ...
+    'FontName', 'Times New Roman', 'FontSize', 11, 'FontWeight', 'normal');
+out_rel = fullfile(outDir, 'mf12_eta_relative_error_maps_r3c06_preview_n60.png');
+hide_axes_toolbar(fig3);
+exportgraphics(fig3, out_rel, 'Resolution', 600);
+fprintf('Saved: %s\n', out_rel);
 
 function eta = eta_component_direct(component, coeffs, X, Y, t)
     eta = zeros(size(X));
@@ -449,4 +507,33 @@ function spec = deposit(spec, kx_in, ky_in, values, dkx, dky, Nx, Ny)
 
     addv = accumarray([idx_y, idx_x], vals4, [Ny, Nx]);
     spec = spec + addv;
+end
+
+function D = gaussian_spreading(theta, spread_angle_deg)
+    sigma = deg2rad(spread_angle_deg);
+    theta_wrapped = angle(exp(1i * theta));
+    D = exp(-0.5 * (theta_wrapped ./ sigma).^2);
+end
+
+function env = local_envelope(sig)
+    sig = sig(:).';
+    valid = isfinite(sig);
+    if ~any(valid)
+        env = zeros(size(sig));
+        return;
+    end
+    if any(~valid)
+        idx = 1:numel(sig);
+        sig(~valid) = interp1(idx(valid), sig(valid), idx(~valid), 'linear', 'extrap');
+    end
+    env = abs(hilbert(sig));
+end
+
+function hide_axes_toolbar(fig)
+    ax_all = findall(fig, 'Type', 'axes');
+    for ax = ax_all(:).'
+        if isprop(ax, 'Toolbar')
+            ax.Toolbar.Visible = 'off';
+        end
+    end
 end

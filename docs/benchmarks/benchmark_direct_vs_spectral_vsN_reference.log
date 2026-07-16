@@ -1,11 +1,18 @@
+MF12 source path added from: C:\Research\spectral domain implementation of wave interaction theory\matlab\irregularWavesMF12\Source
 === Direct vs Spectral end-to-end runtime vs N ===
-Grid=512x512, order=3, repeats=1
+Grid=513x513, order=3, repeats=1
 
-N= 40 | direct total 48.001s (coeff 0.127s + recon 47.874s) | spectral total 0.035s (coeff 0.013s + recon 0.022s) | speedup 1365.99x | max|deta| 1.403e-13
-N= 60 | direct total 177.080s (coeff 0.413s + recon 176.667s) | spectral total 0.093s (coeff 0.041s + recon 0.053s) | speedup 1898.19x | max|deta| 2.558e-13
-N= 80 | direct total 417.699s (coeff 0.981s + recon 416.718s) | spectral total 0.179s (coeff 0.092s + recon 0.087s) | speedup 2335.63x | max|deta| 4.423e-13
-N=100 | direct total 811.848s (coeff 1.872s + recon 809.976s) | spectral total 0.316s (coeff 0.164s + recon 0.152s) | speedup 2570.79x | max|deta| 7.283e-13
-N=150 | direct total 2708.177s (coeff 6.401s + recon 2701.776s) | spectral total 1.200s (coeff 0.604s + recon 0.596s) | speedup 2257.57x | max|deta| 1.348e-12
-N=200 | direct total 4385.073s (coeff 16.200s + recon 4368.873s) | spectral total 3.159s (coeff 1.586s + recon 1.573s) | speedup 1388.25x | max|deta| 2.540e-12
-N=400 | direct total 34477.572s (coeff 128.957s + recon 34348.615s) | spectral total 19.583s (coeff 9.080s + recon 10.503s) | speedup 1760.62x | max|deta| 8.708e-12
-N=600 | direct total 115912.413s (coeff 414.915s + recon 115497.498s) | spectral total 69.207s (coeff 34.394s + recon 34.813s) | speedup 1674.86x | max|deta| 1.441e-11
+N= 40 | direct total 115.125s (coeff 0.223s + recon 114.903s) | spectral total 0.332s (coeff 0.131s + recon 0.201s) | speedup 346.84x | max|deta| 1.252e-13
+N= 60 | direct total 426.020s (coeff 0.285s + recon 425.735s) | spectral total 0.080s (coeff 0.036s + recon 0.044s) | speedup 5353.09x | max|deta| 2.913e-13
+N= 80 | direct total 1000.998s (coeff 0.518s + recon 1000.479s) | spectral total 0.184s (coeff 0.080s + recon 0.104s) | speedup 5433.39x | max|deta| 3.428e-13
+    N     direct_coeff_mean_s    direct_recon_mean_s    direct_total_mean_s    spectral_coeff_mean_s    spectral_recon_mean_s    spectral_total_mean_s    speedup_direct_over_spectral    eta_max_abs_err
+    __    ___________________    ___________________    ___________________    _____________________    _____________________    _____________________    ____________________________    _______________
+
+    40           0.2227                 114.9                 115.13                   0.1314                  0.20053                  0.33193                      346.84                 1.2523e-13
+    60          0.28516                425.73                 426.02                  0.03577                 0.043813                 0.079584                      5353.1                 2.9132e-13
+    80          0.51814                1000.5                   1001                 0.080043                  0.10419                  0.18423                      5433.4                 3.4284e-13
+
+
+Saved: C:\Research\spectral domain implementation of wave interaction theory\outputs\benchmark_direct_vs_spectral_vsN_20260713_135706.csv
+Saved: C:\Research\spectral domain implementation of wave interaction theory\outputs\benchmark_direct_vs_spectral_vsN_20260713_135706.mat
+Saved: C:\Research\spectral domain implementation of wave interaction theory\outputs\benchmark_direct_vs_spectral_vsN_20260713_135706.png

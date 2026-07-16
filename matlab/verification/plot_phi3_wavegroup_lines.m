@@ -13,8 +13,8 @@ Ux = 0;
 Uy = 0;
 Lx = 3000;
 Ly = 3000;
-Nx = 256;
-Ny = 256;
+Nx = env_positive_integer('MF12_VERIFY_NX', 256);
+Ny = env_positive_integer('MF12_VERIFY_NY', Nx);
 t_eval = 24.0;
 
 % Build a directional wave-group-like spectrum in k-space
@@ -278,7 +278,9 @@ annotation(fig1, 'textbox', [0.43 0.015 0.14 0.035], 'String', 'x/\lambda_p', ..
     'EdgeColor', 'none', 'HorizontalAlignment', 'center', 'VerticalAlignment', 'middle', ...
     'FontName', 'Times New Roman', 'FontSize', fs_axis);
 
-out_cmp = fullfile(outDir, 'mf12_phi3_wavegroup_lines_comparison_pub.png');
+out_tag = strtrim(getenv('MF12_OUTPUT_TAG'));
+if isempty(out_tag), out_tag = ''; else, out_tag = ['_' out_tag]; end
+out_cmp = fullfile(outDir, ['mf12_phi3_wavegroup_lines_comparison_pub' out_tag '.png']);
 exportgraphics(fig1, out_cmp, 'Resolution', 600);
 fprintf('Saved: %s\n', out_cmp);
 
@@ -329,7 +331,7 @@ annotation(fig2, 'textbox', [0.43 0.015 0.14 0.035], 'String', 'x/\lambda_p', ..
 fprintf('Normalized error reference max|phi_s| = %.3e\n', phi_ref_max);
 fprintf('Machine epsilon reference (double) = %.3e\n', eps_ref);
 
-out_err = fullfile(outDir, 'mf12_phi3_wavegroup_lines_error_pub.png');
+out_err = fullfile(outDir, ['mf12_phi3_wavegroup_lines_error_pub' out_tag '.png']);
 exportgraphics(fig2, out_err, 'Resolution', 600);
 fprintf('Saved: %s\n', out_err);
 
@@ -396,8 +398,9 @@ function phi_part = split_by_wavenumber(phi, Lx, Ly, k_cut, mode)
     [Ny, Nx] = size(phi);
     dkx = 2*pi / Lx;
     dky = 2*pi / Ly;
-    kx_idx = [0:(Nx/2-1), -Nx/2:-1];
-    ky_idx = [0:(Ny/2-1), -Ny/2:-1];
+    % Unshifted MATLAB FFT ordering for both even and odd grid sizes.
+    kx_idx = [0:floor((Nx-1)/2), -floor(Nx/2):-1];
+    ky_idx = [0:floor((Ny-1)/2), -floor(Ny/2):-1];
     [KX, KY] = meshgrid(kx_idx * dkx, ky_idx * dky);
     K = hypot(KX, KY);
     spec = fft2(phi);
@@ -434,6 +437,14 @@ function env = local_envelope(sig)
     end
 
     env = abs(hilbert(sig));
+end
+
+function value = env_positive_integer(name, default_value)
+raw = getenv(name);
+value = str2double(raw);
+if isempty(raw) || ~isfinite(value) || value < 1 || value ~= round(value)
+    value = default_value;
+end
 end
 
 function ha = tight_subplot_local(Nh, Nw, gap, marg_h, marg_w)
