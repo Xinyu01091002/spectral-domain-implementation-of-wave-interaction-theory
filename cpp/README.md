@@ -79,7 +79,7 @@ Run a quick verification command:
 
 Recommended toolchain:
 
-- use MinGW-w64, WinLibs, or MSYS2 with `g++`
+- use MSVC Build Tools, MinGW-w64, WinLibs, or MSYS2
 - install CMake and Ninja and ensure they are available on `PATH`
 - install FFTW3 system-wide, or place it in a local folder and pass `-DMF12_FFTW_ROOT=C:/path/to/fftw`
 - OpenMP support is provided by the chosen compiler/runtime
@@ -90,6 +90,34 @@ Configure and build from the repository root:
 cmake -S cpp -B cpp/build -G Ninja -DCMAKE_CXX_COMPILER=g++ -DMF12_ENABLE_OPENMP=ON -DMF12_ENABLE_FFTW=ON
 cmake --build cpp/build
 ```
+
+MSVC does not need to be present on the ordinary PowerShell `PATH`.  Initialize
+the Visual Studio developer environment and keep its CMake cache separate from
+the MinGW build.  The following command was validated locally with MSVC
+19.50.35728 and Visual Studio 2026 Build Tools:
+
+```powershell
+cmd.exe /d /s /c 'call "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvars64.bat" && cmake -S cpp -B cpp/build-msvc -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DMF12_ENABLE_OPENMP=ON -DMF12_ENABLE_FFTW=OFF && cmake --build cpp/build-msvc'
+```
+
+The local `C:/tools/fftw3-mingw-dll` package contains a MinGW import library,
+so it must not be linked into the MSVC build.  The command above deliberately
+uses the in-repo radix-2 FFT fallback.  A native MSVC-compatible FFTW library
+can be enabled separately when available.
+
+Run the corrected all-distinct third-order regression cases with, for example:
+
+```powershell
+$env:OMP_NUM_THREADS = "8"
+cpp/build-msvc/mf12_cpp.exe verify cross_language_comparison/cases/wavegroup_regression outputs/cross_language_comparison/verify_cpp_msvc/wavegroup_regression
+cpp/build-msvc/mf12_cpp.exe verify cross_language_comparison/cases/benchmark_dense_300 outputs/cross_language_comparison/verify_cpp_msvc/benchmark_dense_300
+```
+
+Against the refreshed MATLAB references, the validated MSVC build gives
+surface-field relative L2 errors of approximately `5e-14` to `7e-14` for the
+40-, 100-, and 300-component third-order cases.  The 300-component case took
+about 381 seconds with eight OpenMP threads and the internal FFT fallback;
+third-order `npmpp` coefficient generation remained the dominant cost.
 
 If FFTW is installed in a non-default location:
 
