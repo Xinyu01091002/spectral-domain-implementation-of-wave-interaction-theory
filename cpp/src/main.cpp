@@ -77,7 +77,10 @@ int run_verify(const std::filesystem::path& case_dir, const std::filesystem::pat
   if (override_order > 0) {
     loaded.manifest.inputs.order = override_order;
   }
-  auto result = mf12_cpp::run_case(loaded, 1, false);
+  // A surface-only reference intentionally avoids computing unrequested
+  // volume kinematics during a high-resolution eta/phi verification.
+  const bool verify_kinematics = loaded.reference_arrays.find("u") != loaded.reference_arrays.end();
+  auto result = mf12_cpp::run_case(loaded, 1, 0, verify_kinematics);
   result.comparison = mf12_cpp::compare_result_to_reference(result, loaded);
   mf12_cpp::save_result_bundle(output_dir, loaded, result);
   const bool pass = mf12_cpp::tolerances_pass(result.comparison, loaded.manifest.tolerances);
@@ -99,9 +102,11 @@ int run_verify(const std::filesystem::path& case_dir, const std::filesystem::pat
   return pass ? 0 : 1;
 }
 
-int run_benchmark(const std::filesystem::path& case_dir, int repeats, bool warmup) {
+int run_benchmark(const std::filesystem::path& case_dir, int repeats, int warmup_count) {
   const auto loaded = mf12_cpp::load_case(case_dir);
-  const auto result = mf12_cpp::run_case(loaded, repeats, warmup);
+  // Match matlab/repro/benchmark_case_from_manifest.m: coefficients plus
+  // free-surface eta/phi reconstruction, excluding volume kinematics.
+  const auto result = mf12_cpp::run_case(loaded, repeats, warmup_count, false);
   const auto n_components = loaded.arrays.at("a").values.size();
   std::cout << "{\n"
             << "  \"case_id\": \"" << loaded.manifest.case_id << "\",\n"
@@ -188,11 +193,11 @@ int main(int argc, char** argv) {
       if (argc >= 4) {
         repeats = std::stoi(argv[3]);
       }
-      bool warmup = true;
+      int warmup_count = 1;
       if (argc >= 5) {
-        warmup = std::stoi(argv[4]) != 0;
+        warmup_count = std::stoi(argv[4]);
       }
-      return run_benchmark(case_dir, repeats, warmup);
+      return run_benchmark(case_dir, repeats, warmup_count);
     }
     if (command == "dump-coeffs") {
       if (argc < 4) {

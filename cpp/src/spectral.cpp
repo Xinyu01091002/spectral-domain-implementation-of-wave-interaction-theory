@@ -1291,12 +1291,15 @@ KinematicsFields reconstruct_kinematics(const SpectralCoefficients& coeffs, cons
 
 }  // namespace
 
-ResultBundle run_case(const LoadedCase& loaded, int repeats, bool warmup) {
+ResultBundle run_case(const LoadedCase& loaded, int repeats, int warmup_count, bool compute_kinematics) {
   if (repeats < 1) {
     throw std::runtime_error("repeats must be >= 1");
   }
+  if (warmup_count < 0) {
+    throw std::runtime_error("warmup_count must be >= 0");
+  }
 
-  if (warmup) {
+  for (int i = 0; i < warmup_count; ++i) {
     const auto built = compute_coefficients(loaded);
     (void) reconstruct_surface(built.coeffs, loaded.manifest.inputs);
   }
@@ -1318,7 +1321,9 @@ ResultBundle run_case(const LoadedCase& loaded, int repeats, bool warmup) {
     const auto t1 = std::chrono::steady_clock::now();
     fields = reconstruct_surface(built.coeffs, loaded.manifest.inputs);
     const auto t2 = std::chrono::steady_clock::now();
-    kin_fields = reconstruct_kinematics(built.coeffs, loaded.manifest.inputs);
+    if (compute_kinematics) {
+      kin_fields = reconstruct_kinematics(built.coeffs, loaded.manifest.inputs);
+    }
     const auto t3 = std::chrono::steady_clock::now();
     coeff_times.push_back(std::chrono::duration<double>(t1 - t0).count());
     coeff_linear_times.push_back(built.stats.linear_s);
@@ -1328,7 +1333,7 @@ ResultBundle run_case(const LoadedCase& loaded, int repeats, bool warmup) {
     coeff_third_order_2npm_times.push_back(built.stats.third_order_2npm_s);
     coeff_third_order_npmpp_times.push_back(built.stats.third_order_npmpp_s);
     recon_times.push_back(std::chrono::duration<double>(t2 - t1).count());
-    kin_times.push_back(std::chrono::duration<double>(t3 - t2).count());
+    kin_times.push_back(compute_kinematics ? std::chrono::duration<double>(t3 - t2).count() : 0.0);
   }
 
   ResultBundle result;
@@ -1346,7 +1351,7 @@ ResultBundle run_case(const LoadedCase& loaded, int repeats, bool warmup) {
   result.kinematics.a_x = kin_fields.a_x;
   result.kinematics.a_y = kin_fields.a_y;
   result.runtime.repeats = repeats;
-  result.runtime.warmup = warmup;
+  result.runtime.warmup = warmup_count > 0;
   double coeff_sum = 0.0;
   double coeff_linear_sum = 0.0;
   double coeff_second_order_sum = 0.0;

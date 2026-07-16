@@ -206,15 +206,19 @@ def run_language(language: str, case_dir: Path, args: argparse.Namespace) -> dic
             "runtime": result["runtime"],
         }
     if language == "cpp":
-        cmd = [str((REPO_ROOT / args.cpp_exe).resolve()), "benchmark", str(case_dir.resolve()), str(args.repeats), "1" if args.warmup else "0"]
+        cmd = [str((REPO_ROOT / args.cpp_exe).resolve()), "benchmark", str(case_dir.resolve()), str(args.repeats), "3" if args.warmup else "0"]
         return json.loads(run_command(cmd))
     if language == "matlab":
         matlab_json = case_dir / "matlab_benchmark.json"
         addpath = matlab_quote(str((REPO_ROOT / "matlab" / "repro").resolve()).replace("\\", "/"))
         case_arg = matlab_quote(str(case_dir.resolve()).replace("\\", "/"))
         out_arg = matlab_quote(str(matlab_json.resolve()).replace("\\", "/"))
-        batch = f"addpath({addpath}); benchmark_case_from_manifest({case_arg}, {out_arg}, {args.repeats});"
-        run_command([args.matlab_command, "-batch", batch], cwd=REPO_ROOT)
+        warmup_count = 3 if args.warmup else 0
+        batch = f"addpath({addpath}); benchmark_case_from_manifest({case_arg}, {out_arg}, {args.repeats}, {warmup_count});"
+        # On Windows, -wait keeps the launcher attached to the MATLAB engine;
+        # without it the parent can return early and later sweep points may
+        # overlap in background MATLAB processes.
+        run_command([args.matlab_command, "-wait", "-batch", batch], cwd=REPO_ROOT)
         return json.loads(matlab_json.read_text(encoding="utf-8"))
     raise ValueError(f"Unsupported language: {language}")
 

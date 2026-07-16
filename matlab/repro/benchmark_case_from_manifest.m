@@ -1,7 +1,12 @@
-function benchmark_case_from_manifest(caseDir, outputJsonPath, repeats)
+function benchmark_case_from_manifest(caseDir, outputJsonPath, repeats, warmupCount)
 if nargin < 3
     repeats = 3;
 end
+if nargin < 4
+    warmupCount = 0;
+end
+validateattributes(repeats, {'numeric'}, {'scalar', 'integer', 'positive'}, mfilename, 'repeats');
+validateattributes(warmupCount, {'numeric'}, {'scalar', 'integer', 'nonnegative'}, mfilename, 'warmupCount');
 
 scriptDir = fileparts(mfilename('fullpath'));
 matlabDir = fileparts(scriptDir);
@@ -22,6 +27,11 @@ ky = ky(:).';
 
 coeffTimes = zeros(repeats, 1);
 reconTimes = zeros(repeats, 1);
+for r = 1:warmupCount
+    coeffs = mf12_spectral_coefficients(inp.order, inp.g, inp.h, a, b, kx, ky, inp.Ux, inp.Uy, struct('enable_subharmonic', false));
+    coeffs.third_order_subharmonic_mode = inp.subharmonic_mode;
+    mf12_spectral_surface(coeffs, inp.Lx, inp.Ly, inp.Nx, inp.Ny, inp.t);
+end
 for r = 1:repeats
     tic;
     coeffs = mf12_spectral_coefficients(inp.order, inp.g, inp.h, a, b, kx, ky, inp.Ux, inp.Uy, struct('enable_subharmonic', false));
@@ -34,7 +44,7 @@ end
 
 runtime = struct();
 runtime.repeats = repeats;
-runtime.warmup = false;
+runtime.warmup = warmupCount > 0;
 runtime.mean_coefficient_s = mean(coeffTimes);
 runtime.mean_reconstruction_s = mean(reconTimes);
 runtime.mean_total_s = mean(coeffTimes + reconTimes);
