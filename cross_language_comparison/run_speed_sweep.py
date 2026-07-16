@@ -77,6 +77,8 @@ def main() -> None:
             rows.append(
                 {
                     "language": language,
+                    "fft_backend": str(summary.get("fft", {}).get("backend", "unspecified")),
+                    "fft_version": str(summary.get("fft", {}).get("version", "unspecified")),
                     "case_id": summary["case_id"],
                     "component_count": int(summary["component_count"]),
                     "Lx": float(summary["domain"]["Lx"]),
@@ -200,6 +202,7 @@ def run_language(language: str, case_dir: Path, args: argparse.Namespace) -> dic
         result = run_case(case, repeats=args.repeats, warmup=args.warmup)
         return {
             "case_id": case["case_id"],
+            "fft": {"backend": "numpy-fft", "version": np.__version__},
             "component_count": int(case["arrays"]["a"].size),
             "domain": {"Lx": float(case["inputs"]["Lx"]), "Ly": float(case["inputs"]["Ly"])},
             "grid": {"Nx": int(case["inputs"]["Nx"]), "Ny": int(case["inputs"]["Ny"])},
@@ -219,7 +222,9 @@ def run_language(language: str, case_dir: Path, args: argparse.Namespace) -> dic
         # without it the parent can return early and later sweep points may
         # overlap in background MATLAB processes.
         run_command([args.matlab_command, "-wait", "-batch", batch], cwd=REPO_ROOT)
-        return json.loads(matlab_json.read_text(encoding="utf-8"))
+        summary = json.loads(matlab_json.read_text(encoding="utf-8"))
+        summary["fft"] = {"backend": "matlab-fftw", "version": "managed-by-matlab"}
+        return summary
     raise ValueError(f"Unsupported language: {language}")
 
 

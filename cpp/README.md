@@ -40,8 +40,8 @@ The CLI entry point is `cpp/build/mf12_cpp.exe` on Windows and `cpp/build/mf12_c
 
 FFTW behavior:
 
-- when FFTW3 is available and `MF12_ENABLE_FFTW=ON`, the CLI links to FFTW
-- when FFTW is not found, the code falls back to the in-repo radix-2 inverse FFT for power-of-two grids and a direct inverse-DFT fallback otherwise
+- `MF12_ENABLE_FFTW` defaults to `ON`; when enabled, configuration fails if a compatible FFTW3 library is not found
+- configure explicitly with `-DMF12_ENABLE_FFTW=OFF` to use the in-repo radix-2 inverse FFT for power-of-two grids and the much slower direct inverse-DFT fallback otherwise
 
 ## Installation / Build
 
@@ -81,7 +81,7 @@ Recommended toolchain:
 
 - use MSVC Build Tools, MinGW-w64, WinLibs, or MSYS2
 - install CMake and Ninja and ensure they are available on `PATH`
-- install FFTW3 system-wide, or place it in a local folder and pass `-DMF12_FFTW_ROOT=C:/path/to/fftw`
+- for MSVC, install FFTW3 through vcpkg; for MinGW, a compatible local DLL/import-library layout can be passed with `-DMF12_FFTW_ROOT=C:/path/to/fftw`
 - OpenMP support is provided by the chosen compiler/runtime
 
 Configure and build from the repository root:
@@ -91,33 +91,34 @@ cmake -S cpp -B cpp/build -G Ninja -DCMAKE_CXX_COMPILER=g++ -DMF12_ENABLE_OPENMP
 cmake --build cpp/build
 ```
 
-MSVC does not need to be present on the ordinary PowerShell `PATH`.  Initialize
-the Visual Studio developer environment and keep its CMake cache separate from
-the MinGW build.  The following command was validated locally with MSVC
-19.50.35728 and Visual Studio 2026 Build Tools:
+MSVC does not need to be present on the ordinary PowerShell `PATH`. Install a
+native MSVC FFTW package and keep its CMake cache separate from the MinGW build:
 
 ```powershell
-cmd.exe /d /s /c 'call "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvars64.bat" && cmake -S cpp -B cpp/build-msvc -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DMF12_ENABLE_OPENMP=ON -DMF12_ENABLE_FFTW=OFF && cmake --build cpp/build-msvc'
+C:\tools\vcpkg\vcpkg.exe install "fftw3[avx2]:x64-windows"
+cmd.exe /d /s /c 'call "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvars64.bat" && cmake -S cpp -B cpp/build-msvc-fftw -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=C:/tools/vcpkg/scripts/buildsystems/vcpkg.cmake -DMF12_ENABLE_OPENMP=ON -DMF12_ENABLE_FFTW=ON && cmake --build cpp/build-msvc-fftw'
 ```
 
 The local `C:/tools/fftw3-mingw-dll` package contains a MinGW import library,
-so it must not be linked into the MSVC build.  The command above deliberately
-uses the in-repo radix-2 FFT fallback.  A native MSVC-compatible FFTW library
-can be enabled separately when available.
+so it must not be linked into the MSVC build. The vcpkg toolchain above exports
+the native `FFTW3::fftw3` target; CMake copies `fftw3.dll` next to the executable.
 
 Run the corrected all-distinct third-order regression cases with, for example:
 
 ```powershell
 $env:OMP_NUM_THREADS = "8"
-cpp/build-msvc/mf12_cpp.exe verify cross_language_comparison/cases/wavegroup_regression outputs/cross_language_comparison/verify_cpp_msvc/wavegroup_regression
-cpp/build-msvc/mf12_cpp.exe verify cross_language_comparison/cases/benchmark_dense_300 outputs/cross_language_comparison/verify_cpp_msvc/benchmark_dense_300
+cpp/build-msvc-fftw/mf12_cpp.exe verify cross_language_comparison/cases/wavegroup_regression outputs/cross_language_comparison/verify_cpp_msvc/wavegroup_regression
+cpp/build-msvc-fftw/mf12_cpp.exe verify cross_language_comparison/cases/benchmark_dense_300 outputs/cross_language_comparison/verify_cpp_msvc/benchmark_dense_300
 ```
 
-Against the refreshed MATLAB references, the validated MSVC build gives
-surface-field relative L2 errors of approximately `5e-14` to `7e-14` for the
-40-, 100-, and 300-component third-order cases.  The 300-component case took
-about 381 seconds with eight OpenMP threads and the internal FFT fallback;
-third-order `npmpp` coefficient generation remained the dominant cost.
+Against refreshed MATLAB references, the validated MSVC+FFTW build gives
+surface-field relative L2 errors of approximately `5e-14` to `7e-14`. For the
+300-component, 513x513 surface-only case with eight OpenMP threads, C++ took
+`0.548 s` mean total (`0.199 s` coefficients plus `0.350 s` reconstruction),
+versus MATLAB's `4.426 s` under the same five-repeat, three-warmup protocol.
+The internal non-power-of-two fallback took `13.72 s` for the same C++ case,
+so FFTW reduced total runtime by about 25x while preserving machine-precision
+agreement (`eta` and `phi` relative L2 errors about `7.3e-14`).
 
 If FFTW is installed in a non-default location:
 
@@ -170,8 +171,9 @@ FFTW notes:
 
 - the default `MF12_FFTW_ROOT` points to `C:/tools/fftw3-mingw-dll`
 - that layout expects `include/fftw3.h`, `lib/libfftw3.dll.a`, and `bin/libfftw3-3.dll`
-- the project first tries `find_package(FFTW3)` and then falls back to this simple MinGW DLL layout
+- the project first tries the exported `FFTW3::fftw3` package target and then falls back to this simple MinGW DLL layout
 - when the DLL is found, CMake copies it next to `mf12_cpp.exe` after linking so the CLI can run without editing `PATH`
+- FFTW is licensed under GPL-2.0-or-later and is not vendored in this repository; redistribution of an FFTW-linked binary must comply with the FFTW license
 
 Parallel control:
 
@@ -193,7 +195,7 @@ OMP_NUM_THREADS=8 ./cpp/build/mf12_cpp benchmark cross_language_comparison/cases
 
 - very old environments, including Ubuntu 16.04-era `cmake` and `g++`, may be too old for this C++17 build
 - if OpenMP is not detected, the build can still succeed, but the hotspot loops run without compiler-managed parallelism and performance may drop
-- if FFTW is not found, the project does not fail by default; it falls back to slower internal reconstruction paths
+- if FFTW is enabled but not found, configuration fails with installation guidance; pass `-DMF12_ENABLE_FFTW=OFF` explicitly to use the internal fallback
 - the shared-case inputs are portable across platforms, but binaries are not; rebuild on each target OS
 
 ## Porting Notes
@@ -206,6 +208,6 @@ One porting pitfall worth preserving:
 
 Performance interpretation:
 
-- the largest remaining cost is still third-order coefficient generation, especially `npmpp`
-- FFT optimization helps, but coefficient generation remains the main scaling bottleneck for large component counts
+- for surface-only reconstruction, FFTW removes the severe non-power-of-two fallback cost; at 300 components and 513x513, coefficient generation and FFT reconstruction are both material
+- full constant-z kinematics still contains a per-mode physical-grid accumulation for `uV`, `vV`, `a_x`, and `a_y`; this is a separate bottleneck that FFTW does not remove
 - performance comparisons should always be reported together with whether OpenMP and FFTW were enabled

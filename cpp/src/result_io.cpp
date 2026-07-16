@@ -4,6 +4,10 @@
 #include <iomanip>
 #include <stdexcept>
 
+#if defined(MF12_HAVE_FFTW)
+#include <fftw3.h>
+#endif
+
 namespace mf12_cpp {
 namespace {
 
@@ -49,8 +53,10 @@ void save_result_bundle(const std::filesystem::path& output_dir, const LoadedCas
   out << std::setprecision(17);
 #if defined(MF12_HAVE_FFTW)
   const char* fft_backend = "FFTW3 backward 2D complex DFT";
+  const char* fft_version = fftw_version;
 #else
   const char* fft_backend = "in-house radix-2 inverse FFT (fallback direct inverse DFT)";
+  const char* fft_version = "builtin";
 #endif
   out << "{\n"
       << "  \"case_id\": \"" << loaded.manifest.case_id << "\",\n"
@@ -71,7 +77,8 @@ void save_result_bundle(const std::filesystem::path& output_dir, const LoadedCas
       << "  \"metadata\": {\n"
       << "    \"language\": \"cpp\",\n"
       << "    \"implementation\": \"mf12_cpp spectral-only order<=3 (third-order WIP)\",\n"
-      << "    \"fft_backend\": \"" << fft_backend << "\"\n"
+      << "    \"fft_backend\": \"" << fft_backend << "\",\n"
+      << "    \"fft_version\": \"" << fft_version << "\"\n"
       << "  },\n"
       << "  \"comparison\": {\n";
   bool first = true;

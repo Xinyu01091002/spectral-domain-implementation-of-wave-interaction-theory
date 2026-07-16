@@ -13,6 +13,10 @@
 #include <omp.h>
 #endif
 
+#if defined(MF12_HAVE_FFTW)
+#include <fftw3.h>
+#endif
+
 namespace {
 
 int configured_parallel_threads() {
@@ -28,6 +32,22 @@ const char* parallel_backend_name() {
   return "openmp";
 #else
   return "serial";
+#endif
+}
+
+const char* fft_backend_name() {
+#if defined(MF12_HAVE_FFTW)
+  return "fftw3";
+#else
+  return "internal-radix2-direct-dft";
+#endif
+}
+
+const char* fft_backend_version() {
+#if defined(MF12_HAVE_FFTW)
+  return fftw_version;
+#else
+  return "builtin";
 #endif
 }
 
@@ -123,6 +143,10 @@ int run_benchmark(const std::filesystem::path& case_dir, int repeats, int warmup
             << "  \"parallel\": {\n"
             << "    \"backend\": \"" << parallel_backend_name() << "\",\n"
             << "    \"configured_threads\": " << configured_parallel_threads() << "\n"
+            << "  },\n"
+            << "  \"fft\": {\n"
+            << "    \"backend\": \"" << fft_backend_name() << "\",\n"
+            << "    \"version\": \"" << fft_backend_version() << "\"\n"
             << "  },\n"
             << "  \"runtime\": {\n"
             << "    \"repeats\": " << result.runtime.repeats << ",\n"
