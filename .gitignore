@@ -24,6 +24,14 @@ compare_log.txt
 run_output.txt
 processed_eta33/
 outputs/
+output/
+matlab_scan.log
+matlab/verification/debug_*.txt
+
+# Reproducible verification scripts live in matlab/verification, while their
+# root-level tables and figures are generated locally by those scripts.
+matlab/verification/*.csv
+matlab/verification/*.png
 
 # Generated figures and verification images
 figures/
