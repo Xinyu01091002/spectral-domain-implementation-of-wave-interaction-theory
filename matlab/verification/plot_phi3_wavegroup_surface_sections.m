@@ -11,7 +11,6 @@ if ~exist(outDir, 'dir'), mkdir(outDir); end
 
 % Wave-group style directional case
 g = 9.81;
-h = 150;
 Ux = 0;
 Uy = 0;
 Lx =3000;
@@ -112,7 +111,7 @@ ax2 = axes(fig, 'Position', [0.53 0.10 0.34 0.82]);
 plot_surface_panel(ax1, X_plot, Y_plot, phis_linear, ...
     '', '$\phi_s^{(1)}$ (m$^2$/s)', half_window_x, half_window_y, 'centerline');
 plot_surface_panel(ax2, X_plot, Y_plot, phis_nonlinear, ...
-    '', '$\phi_s^{(20+22+33)}$ (m$^2$/s)', half_window_x, half_window_y, 'diagonal');
+    '', '$\phi_s^{(20)}+\phi_s^{(22)}+\phi_s^{(33)}$ (m$^2$/s)', half_window_x, half_window_y, 'diagonal');
 
 out_png = fullfile(outDir, 'mf12_phis_wavegroup_surface_sections.png');
 out_png_print = fullfile(outDir, 'mf12_phis_wavegroup_surface_sections_print.png');
@@ -210,9 +209,9 @@ function plot_surface_panel(ax, Xp, Yp, field, panel_title, z_label, half_window
 
     switch lower(section_mode)
         case 'centerline'
-            add_centerline_section(ax, Xp, Yp, field_view, z_lower, z_upper);
+            add_centerline_section(ax, Xp, Yp, field_view);
         case 'diagonal'
-            add_diagonal_section(ax, Xp, Yp, field_view, z_lower, z_upper);
+            add_diagonal_section(ax, Xp, Yp, field_view);
         otherwise
             error('Unknown section mode: %s', section_mode);
     end
@@ -239,7 +238,7 @@ function ticks = symmetric_ticks(half_width)
     end
 end
 
-function add_centerline_section(ax, Xp, Yp, field_view, z_lower, z_upper)
+function add_centerline_section(ax, Xp, Yp, field_view)
     [~, iy0] = min(abs(Yp(:, 1)));
     xline = Xp(iy0, :);
     yline = Yp(iy0, :);
@@ -272,7 +271,7 @@ function add_centerline_section(ax, Xp, Yp, field_view, z_lower, z_upper)
         'Centerline ($y/\lambda_p = 0$)', [0 0 0]);
 end
 
-function add_diagonal_section(ax, Xp, Yp, field_view, z_lower, z_upper)
+function add_diagonal_section(ax, Xp, Yp, field_view)
     nDiag = min(size(Xp, 1), size(Xp, 2));
     idx = 1:nDiag;
     xline = Xp(sub2ind(size(Xp), idx, idx));
