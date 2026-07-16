@@ -8,6 +8,15 @@ route fails the `kp*h=1` cross-depth check.  The next inverse should therefore
 test the complete deep-water `(eta, phi^S)` surface pair rather than defining
 the primary coordinate from eta alone.
 
+The completed deep-water eta/phiS pair-inverse campaign is recorded in
+[`STATUS_PAIR_2026-07-16.md`](STATUS_PAIR_2026-07-16.md).  The pair comparison
+detects a phase-one component generated between `t=-40 Tp` and focus that is
+not explained by the current zero-section cubic ordered pair map.  A fixed
+equal-weight joint inverse converges, but it does not improve any of the
+eta22/phiS22 or eta33/phiS33 cross-steepness comparisons over the best eta-only
+route.  It is therefore retained as a diagnostic baseline, not an accepted
+replacement primary coordinate.
+
 This directory contains the external OW3D validation pipeline for the
 finite-depth MF12/Janssen first-harmonic coordinate map.
 
