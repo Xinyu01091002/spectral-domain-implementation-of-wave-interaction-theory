@@ -7,6 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(MF12_ENABLE_FFTW "Enable the FFTW backend (disable explicitly to use the internal fallback)" ON)
+option(MF12_ENABLE_FFTW_THREADS "Use FFTW's threaded planner when the linked library provides it" ON)
 option(MF12_ENABLE_OPENMP "Enable OpenMP for hotspot parallelization when available" OFF)
 set(MF12_FFTW_ROOT "C:/tools/fftw3-mingw-dll" CACHE PATH "Optional local FFTW installation root")
 
@@ -87,6 +88,38 @@ target_include_directories(mf12_cpp PRIVATE include)
 if(MF12_ENABLE_FFTW)
   target_link_libraries(mf12_cpp PRIVATE ${MF12_FFTW_TARGET})
   target_compile_definitions(mf12_cpp PRIVATE MF12_HAVE_FFTW=1)
+
+  if(MF12_ENABLE_FFTW_THREADS)
+    include(CheckCXXSourceCompiles)
+    find_library(
+      MF12_FFTW_THREADS_LIBRARY
+      NAMES fftw3_threads fftw3_omp
+      HINTS "${MF12_FFTW_ROOT}/lib"
+    )
+    set(CMAKE_REQUIRED_LIBRARIES ${MF12_FFTW_TARGET})
+    if(MF12_FFTW_THREADS_LIBRARY)
+      list(APPEND CMAKE_REQUIRED_LIBRARIES ${MF12_FFTW_THREADS_LIBRARY})
+    endif()
+    if(WIN32)
+      set(CMAKE_REQUIRED_DEFINITIONS -DFFTW_DLL=1)
+    endif()
+    unset(MF12_FFTW_THREADS_AVAILABLE CACHE)
+    check_cxx_source_compiles(
+      "#include <fftw3.h>\nint main() { if (!fftw_init_threads()) return 1; fftw_plan_with_nthreads(2); return 0; }"
+      MF12_FFTW_THREADS_AVAILABLE
+    )
+    unset(CMAKE_REQUIRED_LIBRARIES)
+    unset(CMAKE_REQUIRED_DEFINITIONS)
+    if(MF12_FFTW_THREADS_AVAILABLE)
+      if(MF12_FFTW_THREADS_LIBRARY)
+        target_link_libraries(mf12_cpp PRIVATE ${MF12_FFTW_THREADS_LIBRARY})
+      endif()
+      target_compile_definitions(mf12_cpp PRIVATE MF12_HAVE_FFTW_THREADS=1)
+      message(STATUS "MF12 FFTW threading: enabled")
+    else()
+      message(STATUS "MF12 FFTW threading: unavailable in the linked FFTW library")
+    endif()
+  endif()
 
   get_target_property(MF12_FFTW_TARGET_TYPE ${MF12_FFTW_TARGET} TYPE)
   if(WIN32 AND MF12_FFTW_TARGET_TYPE STREQUAL "SHARED_LIBRARY")

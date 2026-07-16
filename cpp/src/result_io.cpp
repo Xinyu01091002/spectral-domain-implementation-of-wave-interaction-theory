@@ -1,4 +1,5 @@
 #include "mf12_cpp/result_io.hpp"
+#include "mf12_cpp/spectral.hpp"
 
 #include <fstream>
 #include <iomanip>
@@ -78,7 +79,8 @@ void save_result_bundle(const std::filesystem::path& output_dir, const LoadedCas
       << "    \"language\": \"cpp\",\n"
       << "    \"implementation\": \"mf12_cpp spectral-only order<=3 (third-order WIP)\",\n"
       << "    \"fft_backend\": \"" << fft_backend << "\",\n"
-      << "    \"fft_version\": \"" << fft_version << "\"\n"
+      << "    \"fft_version\": \"" << fft_version << "\",\n"
+      << "    \"fft_threads\": " << fft_thread_count_for_grid(loaded.manifest.inputs.Nx, loaded.manifest.inputs.Ny) << "\n"
       << "  },\n"
       << "  \"comparison\": {\n";
   bool first = true;

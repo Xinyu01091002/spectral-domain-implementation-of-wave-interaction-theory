@@ -79,6 +79,7 @@ def main() -> None:
                     "language": language,
                     "fft_backend": str(summary.get("fft", {}).get("backend", "unspecified")),
                     "fft_version": str(summary.get("fft", {}).get("version", "unspecified")),
+                    "fft_threads": str(summary.get("fft", {}).get("threads", "managed-or-unspecified")),
                     "case_id": summary["case_id"],
                     "component_count": int(summary["component_count"]),
                     "Lx": float(summary["domain"]["Lx"]),

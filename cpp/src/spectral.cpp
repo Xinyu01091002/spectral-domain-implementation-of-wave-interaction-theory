@@ -6,8 +6,10 @@
 #include <chrono>
 #include <cmath>
 #include <complex>
+#include <cstdlib>
 #include <limits>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
 
@@ -20,6 +22,35 @@
 #endif
 
 namespace mf12_cpp {
+
+int fft_thread_count_for_grid(int nx, int ny) {
+#if defined(MF12_HAVE_FFTW_THREADS)
+  if (const char* value = std::getenv("MF12_FFTW_THREADS")) {
+    char* end = nullptr;
+    const long parsed = std::strtol(value, &end, 10);
+    if (end != value && *end == '\0' && parsed > 0) {
+      return static_cast<int>(parsed);
+    }
+    throw std::runtime_error("MF12_FFTW_THREADS must be a positive integer");
+  }
+#if defined(MF12_HAVE_OPENMP)
+  const std::size_t grid_point_count =
+      static_cast<std::size_t>(nx) * static_cast<std::size_t>(ny);
+  // Thread startup is counterproductive for the smaller grids used by most
+  // validation cases. On this workload it becomes worthwhile around 1024^2;
+  // cap the default at four because larger values commonly add scheduling and
+  // memory-bandwidth overhead; MF12_FFTW_THREADS remains available for tuning.
+  if (grid_point_count >= static_cast<std::size_t>(1024) * 1024) {
+    return std::max(1, std::min(4, omp_get_max_threads()));
+  }
+#endif
+#else
+  (void) nx;
+  (void) ny;
+#endif
+  return 1;
+}
+
 namespace {
 
 constexpr double kPi = 3.141592653589793238462643383279502884;
@@ -911,46 +942,112 @@ void inverse_fft_1d_unscaled_strided(
   }
 }
 
-Matrix inverse_fft2_unscaled(const std::vector<std::complex<double>>& spec, int nx, int ny) {
 #if defined(MF12_HAVE_FFTW)
-  const std::size_t n = static_cast<std::size_t>(nx * ny);
-  fftw_complex* in = fftw_alloc_complex(n);
-  fftw_complex* out = fftw_alloc_complex(n);
-  if (in == nullptr || out == nullptr) {
+void configure_fftw_planner_threads(int nx, int ny) {
+#if defined(MF12_HAVE_FFTW_THREADS)
+  static const bool initialized = []() {
+    if (fftw_init_threads() == 0) {
+      throw std::runtime_error("FFTW thread initialization failed");
+    }
+    return true;
+  }();
+  (void) initialized;
+  fftw_plan_with_nthreads(fft_thread_count_for_grid(nx, ny));
+#endif
+}
+
+struct FftwWorkspace2D {
+  int nx = 0;
+  int ny = 0;
+  std::size_t size = 0;
+  fftw_complex* in = nullptr;
+  fftw_complex* out = nullptr;
+  fftw_plan plan = nullptr;
+
+  FftwWorkspace2D(int nx_value, int ny_value)
+      : nx(nx_value),
+        ny(ny_value),
+        size(static_cast<std::size_t>(nx_value) * static_cast<std::size_t>(ny_value)),
+        in(fftw_alloc_complex(size)),
+        out(fftw_alloc_complex(size)) {
+    if (in == nullptr || out == nullptr) {
+      if (in != nullptr) {
+        fftw_free(in);
+        in = nullptr;
+      }
+      if (out != nullptr) {
+        fftw_free(out);
+        out = nullptr;
+      }
+      throw std::runtime_error("FFTW allocation failed");
+    }
+    configure_fftw_planner_threads(nx, ny);
+    plan = fftw_plan_dft_2d(ny, nx, in, out, FFTW_BACKWARD, FFTW_ESTIMATE);
+    if (plan == nullptr) {
+      fftw_free(in);
+      fftw_free(out);
+      in = nullptr;
+      out = nullptr;
+      throw std::runtime_error("Failed to create FFTW backward plan");
+    }
+  }
+
+  ~FftwWorkspace2D() {
+    if (plan != nullptr) {
+      fftw_destroy_plan(plan);
+    }
     if (in != nullptr) {
       fftw_free(in);
     }
     if (out != nullptr) {
       fftw_free(out);
     }
-    throw std::runtime_error("FFTW allocation failed");
   }
 
+  FftwWorkspace2D(const FftwWorkspace2D&) = delete;
+  FftwWorkspace2D& operator=(const FftwWorkspace2D&) = delete;
+};
+
+std::mutex& fftw_workspace_mutex() {
+  static std::mutex mutex;
+  return mutex;
+}
+
+FftwWorkspace2D& get_fftw_workspace_2d(int nx, int ny) {
+  static std::unique_ptr<FftwWorkspace2D> workspace;
+  if (workspace == nullptr || workspace->nx != nx || workspace->ny != ny) {
+    workspace = std::make_unique<FftwWorkspace2D>(nx, ny);
+  }
+  return *workspace;
+}
+#endif
+
+Matrix inverse_fft2_unscaled(const std::vector<std::complex<double>>& spec, int nx, int ny) {
+#if defined(MF12_HAVE_FFTW)
+  const std::size_t n = static_cast<std::size_t>(nx) * static_cast<std::size_t>(ny);
+  if (spec.size() != n) {
+    throw std::runtime_error("FFTW input size does not match the requested 2D grid");
+  }
+
+  // FFTW plans are bound to their input/output arrays. Serialize access to
+  // the per-grid workspace so repeated eta/phi transforms reuse the aligned
+  // buffers and plan without exposing shared storage to concurrent callers.
+  std::lock_guard<std::mutex> lock(fftw_workspace_mutex());
+  auto& workspace = get_fftw_workspace_2d(nx, ny);
   for (std::size_t i = 0; i < n; ++i) {
-    in[i][0] = spec[i].real();
-    in[i][1] = spec[i].imag();
+    workspace.in[i][0] = spec[i].real();
+    workspace.in[i][1] = spec[i].imag();
   }
 
-  fftw_plan plan = fftw_plan_dft_2d(ny, nx, in, out, FFTW_BACKWARD, FFTW_ESTIMATE);
-  if (plan == nullptr) {
-    fftw_free(in);
-    fftw_free(out);
-    throw std::runtime_error("Failed to create FFTW backward plan");
-  }
-
-  fftw_execute(plan);
+  fftw_execute(workspace.plan);
 
   Matrix mat;
   mat.rows = static_cast<std::size_t>(ny);
   mat.cols = static_cast<std::size_t>(nx);
   mat.values.assign(n, 0.0);
   for (std::size_t i = 0; i < n; ++i) {
-    mat.values[i] = out[i][0];
+    mat.values[i] = workspace.out[i][0];
   }
-
-  fftw_destroy_plan(plan);
-  fftw_free(in);
-  fftw_free(out);
   return mat;
 #else
   std::vector<std::complex<double>> temp = spec;

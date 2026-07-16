@@ -21,7 +21,10 @@ The representative 300-component, 513x513 output was already checked against
 MATLAB at approximately 1e-13 relative L2 error; see
 `fftw_msvc_513_validation_20260716.md`.
 
-## Results
+## Initial results
+
+The following matrix predates the reusable FFTW workspace and threaded-plan
+follow-up described below.
 
 | components | grid | MATLAB total (s) | C++ total (s) | MATLAB / C++ |
 |---:|---:|---:|---:|---:|
@@ -41,11 +44,34 @@ components, especially the `choose(N,3)` all-distinct third-order branch, and is
 nearly independent of the reconstruction grid.
 
 The total speedup is less uniform because FFT and grid allocation dominate when
-the component count is small. At 50 components and 1024x1024, MATLAB is about
-1.14x faster overall. The current C++ path creates and destroys two FFTW plans
-and copies FFT buffers on every reconstruction, so persistent FFTW plans and
-reusable aligned buffers are the clearest remaining optimization for this
-low-component, large-grid regime.
+the component count is small. In this initial run, MATLAB was about 1.14x faster
+at 50 components and 1024x1024. The C++ path at that point created and destroyed
+two FFTW plans and their aligned buffers on every reconstruction.
+
+## FFTW workspace and threading follow-up
+
+The C++ implementation was subsequently changed to cache one FFTW plan plus
+aligned input/output buffers per grid size. A vcpkg `fftw3[avx2,threads]` build
+also enabled a grid-aware default of one FFT thread below 1024x1024 and up to
+four threads at larger grids. `MF12_FFTW_THREADS` can override that choice.
+
+For the formerly adverse 50-component, 1024x1024 point, a longer 30-repeat run
+after five warmups gave:
+
+| implementation | coefficient (s) | reconstruction (s) | total (s) |
+|---|---:|---:|---:|
+| MATLAB R2022b | 0.0132 | 0.0320 | 0.0453 |
+| C++/FFTW, 4 FFT threads | 0.0020 | 0.0416 | 0.0436 |
+| C++/FFTW, 1 FFT thread | 0.0020 | 0.0553 | 0.0574 |
+
+The optimized default therefore changes this point from a small MATLAB win to
+practical parity, with C++ about 1.04x faster in the longer run. Plan/buffer
+reuse alone produced only a modest large-grid improvement; FFTW threading was
+the material change. Four FFT threads were optimal on the tested CPU, while
+eight and sixteen were slower. Three additional independent 30-repeat C++
+batches ranged from 0.0394 s to 0.0447 s total, corresponding to approximately
+1.01x-1.15x versus the 0.0453 s MATLAB mean; the result should therefore be
+described as parity with a small C++ advantage, not a large stable speedup.
 
 ## Thread check
 
@@ -76,7 +102,8 @@ defensible conclusion is:
 > much faster once the retained spectrum contains 150-300 components. At 300
 > components the measured speedup is 8.2x-9.9x across 256, 513, and 1024 grids.
 > For small component counts on large grids, FFT overhead becomes dominant and
-> MATLAB can be competitive or faster.
+> MATLAB is competitive; reusable FFTW workspaces plus four FFT threads bring
+> the tested 50-component, 1024x1024 case to approximate parity.
 
 This conclusion is valid for the tested Windows toolchain, deterministic input
 spectrum, and surface-only workflow. A publication-level performance claim

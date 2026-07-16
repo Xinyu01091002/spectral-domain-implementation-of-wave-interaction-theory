@@ -95,7 +95,7 @@ MSVC does not need to be present on the ordinary PowerShell `PATH`. Install a
 native MSVC FFTW package and keep its CMake cache separate from the MinGW build:
 
 ```powershell
-C:\tools\vcpkg\vcpkg.exe install "fftw3[avx2]:x64-windows"
+C:\tools\vcpkg\vcpkg.exe install "fftw3[avx2,threads]:x64-windows"
 cmd.exe /d /s /c 'call "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvars64.bat" && cmake -S cpp -B cpp/build-msvc-fftw -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=C:/tools/vcpkg/scripts/buildsystems/vcpkg.cmake -DMF12_ENABLE_OPENMP=ON -DMF12_ENABLE_FFTW=ON && cmake --build cpp/build-msvc-fftw'
 ```
 
@@ -173,6 +173,9 @@ FFTW notes:
 - that layout expects `include/fftw3.h`, `lib/libfftw3.dll.a`, and `bin/libfftw3-3.dll`
 - the project first tries the exported `FFTW3::fftw3` package target and then falls back to this simple MinGW DLL layout
 - when the DLL is found, CMake copies it next to `mf12_cpp.exe` after linking so the CLI can run without editing `PATH`
+- FFTW plans and aligned work buffers are cached by grid size and reused across `eta`, `phi`, and benchmark repeats
+- `MF12_ENABLE_FFTW_THREADS` defaults to `ON` but activates only when the linked FFTW library exports its threaded planner API
+- the default uses one FFT thread below 1024x1024 and up to four at larger grids; set `MF12_FFTW_THREADS` to a positive integer to tune or override this choice
 - FFTW is licensed under GPL-2.0-or-later and is not vendored in this repository; redistribution of an FFTW-linked binary must comply with the FFTW license
 
 Parallel control:
@@ -182,6 +185,7 @@ Parallel control:
 
 ```powershell
 $env:OMP_NUM_THREADS = "8"
+$env:MF12_FFTW_THREADS = "4"  # optional override; omit to use the grid-aware default
 cpp/build/mf12_cpp.exe benchmark cross_language_comparison/cases/benchmark_dense_300 1 1
 ```
 

@@ -51,6 +51,7 @@ struct ResultBundle {
 // contract measures coefficients plus free-surface reconstruction only.
 // Verification retains the full kinematics bundle by default.
 ResultBundle run_case(const LoadedCase& loaded, int repeats = 1, int warmup_count = 0, bool compute_kinematics = true);
+int fft_thread_count_for_grid(int nx, int ny);
 void dump_coefficients_for_case(const LoadedCase& loaded, const std::filesystem::path& output_dir);
 
 }  // namespace mf12_cpp
