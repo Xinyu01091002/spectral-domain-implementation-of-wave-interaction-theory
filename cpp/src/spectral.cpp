@@ -344,19 +344,11 @@ void add_third_order_terms(
   }
 
   std::vector<int> m_nm_row_odd(n_comp * n_comp, 0);
-  std::vector<int> m_nm_col_odd(n_comp * n_comp, 0);
   int pair_count = 0;
   for (int n = 0; n < n_comp; ++n) {
     for (int m = n + 1; m < n_comp; ++m) {
       ++pair_count;
       m_nm_row_odd[n * n_comp + m] = 2 * pair_count - 1;
-    }
-  }
-  pair_count = 0;
-  for (int col = 1; col < n_comp; ++col) {
-    for (int row = 0; row < col; ++row) {
-      ++pair_count;
-      m_nm_col_odd[row * n_comp + col] = 2 * pair_count - 1;
     }
   }
 
@@ -462,9 +454,6 @@ void add_third_order_terms(
   }
 
   const auto t_npmpp_0 = std::chrono::steady_clock::now();
-  auto pair_index_col = [](int row, int col) {
-    return 2 * ((col * (col - 1)) / 2 + row);
-  };
   std::vector<int> triplet_offset(n_comp + 1, 0);
   int running_triplets = 0;
   for (int n = 0; n < n_comp; ++n) {
@@ -483,8 +472,8 @@ void add_third_order_terms(
     for (int m = n + 1; m < n_comp; ++m) {
       const int idx_sum_nm = m_nm_row_odd[n * n_comp + m] - 1;
       for (int p = m + 1; p < n_comp; ++p) {
-        const int idx_sum_np = pair_index_col(n, p);
-        const int idx_sum_mp = pair_index_col(m, p);
+        const int idx_sum_np = m_nm_row_odd[n * n_comp + p] - 1;
+        const int idx_sum_mp = m_nm_row_odd[m * n_comp + p] - 1;
         if (retain_triplet_debug_indices) {
           coeffs.idx_npmpp_nm[c3] = static_cast<double>(idx_sum_nm);
           coeffs.idx_npmpp_np[c3] = static_cast<double>(idx_sum_np);

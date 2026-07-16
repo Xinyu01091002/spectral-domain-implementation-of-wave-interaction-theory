@@ -525,17 +525,11 @@ def third_order_terms(coeffs: dict[str, Any], g: float, h: float) -> dict[str, A
         mu_3[n] = f_3[n] * np.cosh(h * 3.0 * kappa[n]) - g * h * h * kappa[n] * kappa[n] / (4.0 * omega1[n]) + 0.5 * h * (f_2[n] * gamma_2[n] - omega1[n] * g_2[n])
 
     m_nm_row_odd = np.zeros((n_comp, n_comp), dtype=np.int64)
-    m_nm_col_odd = np.zeros((n_comp, n_comp), dtype=np.int64)
     pair_count = 0
     for n in range(n_comp):
         for m in range(n + 1, n_comp):
             pair_count += 1
             m_nm_row_odd[n, m] = 2 * pair_count - 1
-    pair_count = 0
-    for col in range(1, n_comp):
-        for row in range(col):
-            pair_count += 1
-            m_nm_col_odd[row, col] = 2 * pair_count - 1
 
     num_pairs = n_comp * (n_comp - 1) // 2
     omega_np2m = np.zeros(num_pairs)
@@ -650,8 +644,8 @@ def third_order_terms(coeffs: dict[str, Any], g: float, h: float) -> dict[str, A
         for m in range(n + 1, n_comp):
             idx_sum_nm = m_nm_row_odd[n, m] - 1
             for p in range(m + 1, n_comp):
-                idx_sum_np = m_nm_col_odd[n, p] - 1
-                idx_sum_mp = m_nm_col_odd[m, p] - 1
+                idx_sum_np = m_nm_row_odd[n, p] - 1
+                idx_sum_mp = m_nm_row_odd[m, p] - 1
                 omega_npmpp[c3] = omega1[n] + omega1[m] + omega1[p]
                 kx_npmpp[c3] = kx[n] + kx[m] + kx[p]
                 ky_npmpp[c3] = ky[n] + ky[m] + ky[p]
