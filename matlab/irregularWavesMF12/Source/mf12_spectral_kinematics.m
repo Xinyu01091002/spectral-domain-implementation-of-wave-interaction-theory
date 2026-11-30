@@ -172,9 +172,12 @@ function [u, v, w, p, phi, uV, vV, a_x, a_y, X, Y] = mf12_spectral_kinematics(co
     end
 
     if isfield(coeffs, 'G_npmpp')
+        % The stored amplitudes for distinct triads carry a factor of one half.
+        A_triplet = 2 * coeffs.A_npmpp;
+        B_triplet = 2 * coeffs.B_npmpp;
         mask = mask_npmpp;
         deposit_kinematics(coeffs.kx_npmpp(mask), coeffs.ky_npmpp(mask), coeffs.omega_npmpp(mask), coeffs.kappa_npmpp(mask), ...
-            coeffs.F_npmpp(mask), coeffs.A_npmpp(mask), coeffs.B_npmpp(mask));
+            coeffs.F_npmpp(mask), A_triplet(mask), B_triplet(mask));
     end
 
     phi_wave = real(ifft2(spec_phi)) * (Nx * Ny);
@@ -390,12 +393,12 @@ function [u, v, w, p, phi, uV, vV, a_x, a_y, X, Y] = mf12_spectral_kinematics(co
                                     if pmm == 1 && pmp == 1
                                         trip_super = trip_super + 1;
                                         accumulate_one(coeffs.omega_npmpp(trip_super), coeffs.kx_npmpp(trip_super), coeffs.ky_npmpp(trip_super), coeffs.kappa_npmpp(trip_super), ...
-                                            coeffs.F_npmpp(trip_super), coeffs.A_npmpp(trip_super), coeffs.B_npmpp(trip_super));
+                                            coeffs.F_npmpp(trip_super), A_triplet(trip_super), B_triplet(trip_super));
                                     end
                                 else
                                     if isempty(mask_npmpp) || mask_npmpp(c3)
                                         accumulate_one(coeffs.omega_npmpp(c3), coeffs.kx_npmpp(c3), coeffs.ky_npmpp(c3), coeffs.kappa_npmpp(c3), ...
-                                            coeffs.F_npmpp(c3), coeffs.A_npmpp(c3), coeffs.B_npmpp(c3));
+                                            coeffs.F_npmpp(c3), A_triplet(c3), B_triplet(c3));
                                     end
                                 end
                             end

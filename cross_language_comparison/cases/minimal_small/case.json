@@ -17,28 +17,28 @@
     "subharmonic_mode": "skip"
   },
   "arrays": {
-    "a": "inputs\\a.csv",
-    "b": "inputs\\b.csv",
-    "kx": "inputs\\kx.csv",
-    "ky": "inputs\\ky.csv"
+    "a": "inputs/a.csv",
+    "b": "inputs/b.csv",
+    "kx": "inputs/kx.csv",
+    "ky": "inputs/ky.csv"
   },
   "reference": {
     "arrays": {
-      "eta": "reference\\matlab\\eta.csv",
-      "phi": "reference\\matlab\\phi.csv",
-      "x": "reference\\matlab\\x.csv",
-      "y": "reference\\matlab\\y.csv",
-      "u": "reference\\matlab\\u.csv",
-      "v": "reference\\matlab\\v.csv",
-      "w": "reference\\matlab\\w.csv",
-      "p": "reference\\matlab\\p.csv",
-      "phi_vol": "reference\\matlab\\phi_vol.csv",
-      "uV": "reference\\matlab\\uV.csv",
-      "vV": "reference\\matlab\\vV.csv",
-      "a_x": "reference\\matlab\\a_x.csv",
-      "a_y": "reference\\matlab\\a_y.csv"
+      "eta": "reference/matlab/eta.csv",
+      "phi": "reference/matlab/phi.csv",
+      "x": "reference/matlab/x.csv",
+      "y": "reference/matlab/y.csv",
+      "u": "reference/matlab/u.csv",
+      "v": "reference/matlab/v.csv",
+      "w": "reference/matlab/w.csv",
+      "p": "reference/matlab/p.csv",
+      "phi_vol": "reference/matlab/phi_vol.csv",
+      "uV": "reference/matlab/uV.csv",
+      "vV": "reference/matlab/vV.csv",
+      "a_x": "reference/matlab/a_x.csv",
+      "a_y": "reference/matlab/a_y.csv"
     },
-    "metadata": "reference\\matlab\\result.json"
+    "metadata": "reference/matlab/result.json"
   },
   "tolerances": {
     "eta_max_abs_err": 1E-9,

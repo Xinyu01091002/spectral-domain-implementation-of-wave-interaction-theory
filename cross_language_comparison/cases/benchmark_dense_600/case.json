@@ -17,10 +17,10 @@
     "subharmonic_mode": "skip"
   },
   "arrays": {
-    "a": "inputs\\a.csv",
-    "b": "inputs\\b.csv",
-    "kx": "inputs\\kx.csv",
-    "ky": "inputs\\ky.csv"
+    "a": "inputs/a.csv",
+    "b": "inputs/b.csv",
+    "kx": "inputs/kx.csv",
+    "ky": "inputs/ky.csv"
   },
   "reference": {},
   "tolerances": {

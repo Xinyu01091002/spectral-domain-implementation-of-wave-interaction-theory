@@ -276,7 +276,10 @@ def spectral_kinematics(
         deposit_kinematics(3.0 * coeffs["kx"], 3.0 * coeffs["ky"], 3.0 * coeffs["omega"], coeffs["kappa_3"], coeffs["F_3"], coeffs["A_3"], coeffs["B_3"])
         deposit_kinematics(coeffs["kx_np2m"], coeffs["ky_np2m"], coeffs["omega_np2m"], coeffs["kappa_np2m"], coeffs["F_np2m"], coeffs["A_np2m"], coeffs["B_np2m"])
         deposit_kinematics(coeffs["kx_2npm"], coeffs["ky_2npm"], coeffs["omega_2npm"], coeffs["kappa_2npm"], coeffs["F_2npm"], coeffs["A_2npm"], coeffs["B_2npm"])
-        deposit_kinematics(coeffs["kx_npmpp"], coeffs["ky_npmpp"], coeffs["omega_npmpp"], coeffs["kappa_npmpp"], coeffs["F_npmpp"], coeffs["A_npmpp"], coeffs["B_npmpp"])
+        # The stored amplitudes for distinct triads carry a factor of one half.
+        a_triplet = 2.0 * coeffs["A_npmpp"]
+        b_triplet = 2.0 * coeffs["B_npmpp"]
+        deposit_kinematics(coeffs["kx_npmpp"], coeffs["ky_npmpp"], coeffs["omega_npmpp"], coeffs["kappa_npmpp"], coeffs["F_npmpp"], a_triplet, b_triplet)
 
     phi_wave = np.fft.ifft2(spec_fields["phi"]).real * (nx * ny)
     u_wave = np.fft.ifft2(spec_fields["u"]).real * (nx * ny)
@@ -358,7 +361,7 @@ def spectral_kinematics(
             for n in range(int(coeffs["N"])):
                 for m in range(n + 1, int(coeffs["N"])):
                     for q in range(m + 1, int(coeffs["N"])):
-                        accumulate_one(coeffs["omega_npmpp"][trip_idx], coeffs["kx_npmpp"][trip_idx], coeffs["ky_npmpp"][trip_idx], coeffs["kappa_npmpp"][trip_idx], coeffs["F_npmpp"][trip_idx], coeffs["A_npmpp"][trip_idx], coeffs["B_npmpp"][trip_idx])
+                        accumulate_one(coeffs["omega_npmpp"][trip_idx], coeffs["kx_npmpp"][trip_idx], coeffs["ky_npmpp"][trip_idx], coeffs["kappa_npmpp"][trip_idx], coeffs["F_npmpp"][trip_idx], a_triplet[trip_idx], b_triplet[trip_idx])
                         trip_idx += 1
         else:
             cnm = 0
@@ -375,7 +378,7 @@ def spectral_kinematics(
                     for _pmm in (1, -1):
                         for q in range(m + 1, int(coeffs["N"])):
                             for _pmp in (1, -1):
-                                accumulate_one(coeffs["omega_npmpp"][c3], coeffs["kx_npmpp"][c3], coeffs["ky_npmpp"][c3], coeffs["kappa_npmpp"][c3], coeffs["F_npmpp"][c3], coeffs["A_npmpp"][c3], coeffs["B_npmpp"][c3])
+                                accumulate_one(coeffs["omega_npmpp"][c3], coeffs["kx_npmpp"][c3], coeffs["ky_npmpp"][c3], coeffs["kappa_npmpp"][c3], coeffs["F_npmpp"][c3], a_triplet[c3], b_triplet[c3])
                                 c3 += 1
 
     return u, v, w, p, phi_vol, u_v, v_v, a_x, a_y, x_grid, y_grid

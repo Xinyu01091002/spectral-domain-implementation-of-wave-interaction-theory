@@ -105,7 +105,8 @@ if order == 3
                         c3 = c3 + 1; % Update counter for (n +/- m +/- p) quantities
                         omega = coeffs.omega_npmpp(c3); kappa = coeffs.kappa_npmpp(c3); 
                         kx = coeffs.kx_npmpp(c3); ky = coeffs.ky_npmpp(c3);         
-                        F = coeffs.F_npmpp(c3); A = coeffs.A_npmpp(c3); B = coeffs.B_npmpp(c3);
+                        % Match the distinct-triad weight in mf12_direct_surface.
+                        F = coeffs.F_npmpp(c3); A = 2*coeffs.A_npmpp(c3); B = 2*coeffs.B_npmpp(c3);
                         [phi,u,v,w,p, uV,vV,a_x,a_y] = addKinematics(phi,u,v,w,p, uV,vV,a_x,a_y, omega,kx,ky,kappa,Z,F,A,B, x,y,t);
                    end % End of pmp loop
                 end % End of p loop

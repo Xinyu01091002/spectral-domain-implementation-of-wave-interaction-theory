@@ -75,6 +75,35 @@ This script:
 - times every available implementation among MATLAB, Python, and C++
 - writes CSV and JSON summaries plus figures under `outputs/cross_language_comparison/speed_sweep/`
 
+## Three-wave kinematics regression
+
+The distinct third-order triad uses twice the stored `A_npmpp` and `B_npmpp` in
+both the FFT and pointwise kinematics. The MATLAB regression checks the
+isolated triad against the third-order free-surface boundary-condition solution,
+including its contributions to the pointwise drag and acceleration fields. It
+also checks the MATLAB direct evaluator and the spectral evaluator with the
+full signed set of coefficients.
+
+Run this from the repository root in MATLAB to export the checked fields:
+
+```matlab
+addpath('matlab/tests');
+regression_mf12_three_wave_kinematics('three_wave_case');
+```
+
+Verify Python and C++ against the exported fields:
+
+```sh
+PYTHONPATH=python/src python -m mf12_python.cli verify three_wave_case
+cpp/build/mf12_cpp verify three_wave_case outputs/verify_three_wave
+```
+
+To exercise the C++ internal FFT/DFT backend on this grid, configure CMake
+with `-DMF12_ENABLE_FFTW=OFF`.
+
+The archived third-order cases contain corrected kinematics fields. The
+existing runtime metadata records the original benchmark runs.
+
 ## Case And Result Format
 
 Each shared case folder contains:

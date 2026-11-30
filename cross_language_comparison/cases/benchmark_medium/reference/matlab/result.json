@@ -11,6 +11,7 @@
   "metadata": {
     "language": "matlab",
     "matlab_version": "9.13.0.2698988 (R2022b) Update 10",
+    "kinematics_reference_matlab_release": "R2025b",
     "fft_backend": "MATLAB ifft2",
     "implementation": "mf12_spectral_coefficients + mf12_spectral_surface + mf12_spectral_kinematics"
   }

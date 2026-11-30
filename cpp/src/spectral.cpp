@@ -915,7 +915,11 @@ void inverse_fft_1d_unscaled_strided(
         const double angle = 2.0 * kPi * static_cast<double>(x * k) / static_cast<double>(n);
         sum += in_base[k * in_stride] * std::exp(std::complex<double>(0.0, angle));
       }
-      out_base[x * out_stride] = sum;
+      scratch[x] = sum;
+    }
+    // A row can be transformed in place, so finish reading before writing.
+    for (std::size_t x = 0; x < n; ++x) {
+      out_base[x * out_stride] = scratch[x];
     }
     return;
   }
@@ -1232,7 +1236,7 @@ KinematicsFields reconstruct_kinematics(const SpectralCoefficients& coeffs, cons
   std::vector<std::complex<double>> spec_w(static_cast<std::size_t>(nx * ny), std::complex<double>(0.0, 0.0));
   std::vector<std::complex<double>> spec_p(static_cast<std::size_t>(nx * ny), std::complex<double>(0.0, 0.0));
 
-  const auto deposit_branch = [&](const std::vector<double>& kx_branch, const std::vector<double>& ky_branch, const std::vector<double>& omega_branch, const std::vector<double>& kappa_branch, const std::vector<double>& f_branch, const std::vector<double>& a_branch, const std::vector<double>& b_branch) {
+  const auto deposit_branch = [&](const std::vector<double>& kx_branch, const std::vector<double>& ky_branch, const std::vector<double>& omega_branch, const std::vector<double>& kappa_branch, const std::vector<double>& f_branch, const std::vector<double>& a_branch, const std::vector<double>& b_branch, double weight = 1.0) {
     const std::size_t len = a_branch.size();
     std::vector<std::complex<double>> phi_vals(len);
     std::vector<std::complex<double>> u_vals(len);
@@ -1240,7 +1244,7 @@ KinematicsFields reconstruct_kinematics(const SpectralCoefficients& coeffs, cons
     std::vector<std::complex<double>> w_vals(len);
     std::vector<std::complex<double>> p_vals(len);
     for (std::size_t i = 0; i < len; ++i) {
-      const std::complex<double> amp(a_branch[i], b_branch[i]);
+      const std::complex<double> amp(weight * a_branch[i], weight * b_branch[i]);
       const std::complex<double> base = amp * std::exp(std::complex<double>(0.0, -omega_branch[i] * inp.t));
       const double cosh_z = std::cosh(kappa_branch[i] * z_shift);
       const double sinh_z = std::sinh(kappa_branch[i] * z_shift);
@@ -1280,7 +1284,8 @@ KinematicsFields reconstruct_kinematics(const SpectralCoefficients& coeffs, cons
       deposit_branch(coeffs.kx3, coeffs.ky3, coeffs.omega3v, kappa3, coeffs.f3, coeffs.a3, coeffs.b3);
       deposit_branch(coeffs.kx_np2m, coeffs.ky_np2m, coeffs.omega_np2m, kappa_np2m, coeffs.f_np2m, coeffs.a_np2m, coeffs.b_np2m);
       deposit_branch(coeffs.kx_2npm, coeffs.ky_2npm, coeffs.omega_2npm, kappa_2npm, coeffs.f_2npm, coeffs.a_2npm, coeffs.b_2npm);
-      deposit_branch(coeffs.kx_npmpp, coeffs.ky_npmpp, coeffs.omega_npmpp, kappa_npmpp, coeffs.f_npmpp, coeffs.a_npmpp, coeffs.b_npmpp);
+      // The stored amplitudes for distinct triads carry a factor of one half.
+      deposit_branch(coeffs.kx_npmpp, coeffs.ky_npmpp, coeffs.omega_npmpp, kappa_npmpp, coeffs.f_npmpp, coeffs.a_npmpp, coeffs.b_npmpp, 2.0);
     }
   }
 
@@ -1378,7 +1383,7 @@ KinematicsFields reconstruct_kinematics(const SpectralCoefficients& coeffs, cons
         accumulate_one(coeffs.omega_2npm[i], coeffs.kx_2npm[i], coeffs.ky_2npm[i], std::hypot(coeffs.kx_2npm[i], coeffs.ky_2npm[i]), coeffs.f_2npm[i], coeffs.a_2npm[i], coeffs.b_2npm[i]);
       }
       for (std::size_t i = 0; i < coeffs.kx_npmpp.size(); ++i) {
-        accumulate_one(coeffs.omega_npmpp[i], coeffs.kx_npmpp[i], coeffs.ky_npmpp[i], std::hypot(coeffs.kx_npmpp[i], coeffs.ky_npmpp[i]), coeffs.f_npmpp[i], coeffs.a_npmpp[i], coeffs.b_npmpp[i]);
+        accumulate_one(coeffs.omega_npmpp[i], coeffs.kx_npmpp[i], coeffs.ky_npmpp[i], std::hypot(coeffs.kx_npmpp[i], coeffs.ky_npmpp[i]), coeffs.f_npmpp[i], 2.0 * coeffs.a_npmpp[i], 2.0 * coeffs.b_npmpp[i]);
       }
     }
   }
